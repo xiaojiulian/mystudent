@@ -2,6 +2,9 @@
 
 前后端分离的学生管理系统：学生、教师、班级、课程、成绩一体化管理，含数据看板。
 
+- 一键部署（macOS + Docker）：[docs/DEPLOY-MACOS.md](docs/DEPLOY-MACOS.md)
+- 本地开发：见下文「快速开始」
+
 ## 技术栈
 
 **后端**
@@ -34,6 +37,7 @@
 .
 ├── backend/                          # Spring Boot 后端
 │   ├── pom.xml
+│   ├── Dockerfile                    # 多阶段构建：Maven → JRE
 │   └── src/main/java/com/example/student/
 │       ├── controller/              # 接口层
 │       ├── service/  service/impl/  # 业务层（IService / ServiceImpl）
@@ -45,16 +49,35 @@
 │       ├── security/                # JWT、鉴权拦截器、登录用户上下文
 │       └── exception/               # 业务异常与全局异常处理
 ├── frontend/                         # Vue 3 前端
+│   ├── Dockerfile                    # node 构建 → nginx 托管
+│   ├── nginx.conf                    # SPA 回退 + /api 反向代理
 │   └── src/{api,views,router,store,components,types}
-└── docker-compose.yml                # MySQL 8 + Redis 7
+├── docs/DEPLOY-MACOS.md              # macOS + Docker 部署方案
+├── docker-compose.yml                # 一键部署：MySQL + Redis + 后端 + 前端
+├── docker-compose.dev.yml            # 本地开发只起 MySQL + Redis
+└── .env.example                      # 部署环境变量模板
 ```
 
 ## 快速开始
 
-### 1. 启动 MySQL 与 Redis
+### 方式一：Docker 一键部署（推荐用于演示 / 内网部署）
+
+前置条件：macOS 或 Linux 安装 Docker Desktop / Docker Engine（含 Compose v2）。
 
 ```bash
-docker compose up -d
+cp .env.example .env
+# 编辑 .env：修改 MYSQL_ROOT_PASSWORD、REDIS_PASSWORD，并用 openssl rand -base64 48 生成 JWT_SECRET
+docker compose up -d --build
+```
+
+访问 <http://localhost>（`.env` 中 `WEB_PORT` 可改端口）。架构、运维、备份、排查详见 [docs/DEPLOY-MACOS.md](docs/DEPLOY-MACOS.md)。
+
+### 方式二：本地开发
+
+#### 1. 启动 MySQL 与 Redis
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
 ```
 
 或使用自有实例，通过环境变量覆盖连接信息（见下表）。

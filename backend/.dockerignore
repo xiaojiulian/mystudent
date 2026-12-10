@@ -1,0 +1,6 @@
+# 后端构建上下文使用 backend/ 目录，避免把 node_modules 等无关文件传给 Docker
+node_modules
+dist
+target
+.git
+*.log
