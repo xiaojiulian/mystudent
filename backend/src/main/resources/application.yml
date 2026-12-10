@@ -1,0 +1,77 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: student-management
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 直连独立的 MySQL 8 实例（不由本工程启动），默认对应宿主机上的
+    # host.docker.internal:3307/mystudent（root/123456，TLS）。宿主机进程直跑时可覆盖为 localhost。
+    url: ${MYSQL_URL:jdbc:mysql://host.docker.internal:3307/mystudent?sslMode=REQUIRED&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8&rewriteBatchedStatements=true}
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:123456}
+    hikari:
+      # 数据库在容器外部，启动时可能尚未就绪，给连接池 60 秒的建连宽限
+      initialization-fail-timeout: 60000
+      connection-timeout: 30000
+      maximum-pool-size: 10
+      minimum-idle: 2
+  data:
+    redis:
+      # 直连独立的 Redis 实例（容器外部），默认 host.docker.internal:6379，无密码
+      host: ${REDIS_HOST:host.docker.internal}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 0
+      timeout: 3s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+  sql:
+    init:
+      # 库需已存在（CREATE DATABASE 见 docs/DEPLOY-MACOS.md），这里只建表
+      mode: always
+      schema-locations: classpath:db/schema.sql
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:student-management-system-jwt-secret-key-please-change-in-production-2024}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:120}
+  captcha:
+    expire-seconds: 300
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  init-data:
+    enabled: ${INIT_DATA_ENABLED:true}
+
+logging:
+  level:
+    com.example.student: info

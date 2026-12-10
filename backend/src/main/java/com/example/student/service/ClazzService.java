@@ -1,0 +1,25 @@
+package com.example.student.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.example.student.dto.ClazzDTO;
+import com.example.student.entity.Clazz;
+import com.example.student.vo.ClazzVO;
+import com.example.student.vo.OptionVO;
+import com.example.student.vo.PageResult;
+
+import java.util.List;
+
+public interface ClazzService extends IService<Clazz> {
+
+    PageResult<ClazzVO> pageQuery(long page, long size, String keyword, Integer grade);
+
+    ClazzVO detail(Long id);
+
+    ClazzVO create(ClazzDTO dto);
+
+    ClazzVO update(Long id, ClazzDTO dto);
+
+    void delete(Long id);
+
+    List<OptionVO> options();
+}
