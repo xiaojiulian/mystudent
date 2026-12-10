@@ -6,18 +6,21 @@ spring:
     name: student-management
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:student_manager}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    # 直连独立的 MySQL 8 实例（不由本工程启动），默认对应宿主机上的
+    # host.docker.internal:3307/mystudent（root/123456，TLS）。宿主机进程直跑时可覆盖为 localhost。
+    url: ${MYSQL_URL:jdbc:mysql://host.docker.internal:3307/mystudent?sslMode=REQUIRED&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8&rewriteBatchedStatements=true}
     username: ${MYSQL_USERNAME:root}
-    password: ${MYSQL_PASSWORD:root}
+    password: ${MYSQL_PASSWORD:123456}
     hikari:
-      # 容器编排时 MySQL 可能仍在初始化，给连接池 60 秒的建连宽限
+      # 数据库在容器外部，启动时可能尚未就绪，给连接池 60 秒的建连宽限
       initialization-fail-timeout: 60000
       connection-timeout: 30000
       maximum-pool-size: 10
       minimum-idle: 2
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
+      # 直连独立的 Redis 实例（容器外部），默认 host.docker.internal:6379，无密码
+      host: ${REDIS_HOST:host.docker.internal}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       database: 0
@@ -29,6 +32,7 @@ spring:
           min-idle: 2
   sql:
     init:
+      # 库需已存在（CREATE DATABASE 见 docs/DEPLOY-MACOS.md），这里只建表
       mode: always
       schema-locations: classpath:db/schema.sql
   jackson:

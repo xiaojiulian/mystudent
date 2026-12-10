@@ -16,7 +16,7 @@
 | 框架 | Spring Boot 3.2.5 |
 | ORM | MyBatis-Plus 3.5.5（统一 `BaseMapper` / `IService`，Controller 不裸写 SQL） |
 | 数据库 | MySQL 8.0（utf8mb4） |
-| 缓存 | Redis 7（验证码 / JWT 黑名单 / 热点缓存） |
+| 缓存 | Redis 6 / 7（验证码 / JWT 黑名单 / 热点缓存） |
 | 鉴权 | JWT（jjwt 0.12.6）无状态登录，密码 BCrypt 加密 |
 | 校验与文档 | Jakarta Validation + springdoc-openapi（Swagger UI） |
 | 其他 | 不使用 Lombok：DTO/VO 用 `record`，实体手写 getter/setter |
@@ -53,8 +53,7 @@
 │   ├── nginx.conf                    # SPA 回退 + /api 反向代理
 │   └── src/{api,views,router,store,components,types}
 ├── docs/DEPLOY-MACOS.md              # macOS + Docker 部署方案
-├── docker-compose.yml                # 一键部署：MySQL + Redis + 后端 + 前端
-├── docker-compose.dev.yml            # 本地开发只起 MySQL + Redis
+├── docker-compose.yml                # 一键部署：后端 + 前端（复用宿主机独立 MySQL 8 / Redis 6）
 └── .env.example                      # 部署环境变量模板
 ```
 
@@ -62,25 +61,26 @@
 
 ### 方式一：Docker 一键部署（推荐用于演示 / 内网部署）
 
-前置条件：macOS 或 Linux 安装 Docker Desktop / Docker Engine（含 Compose v2）。
+前置条件：macOS 已安装 Docker Desktop（含 Compose v2），并且**已有独立运行的 MySQL 8 与 Redis 6**
+（连的是宿主机上的实例，不由本项目的 compose 启动）：
+
+| 依赖 | 连接地址 |
+| --- | --- |
+| MySQL 8 | `host.docker.internal:3307`，库 `mystudent`，`root / 123456`，TLS（`sslMode=REQUIRED`） |
+| Redis 6 | `host.docker.internal:6379`，无密码 |
 
 ```bash
 cp .env.example .env
-# 编辑 .env：修改 MYSQL_ROOT_PASSWORD、REDIS_PASSWORD，并用 openssl rand -base64 48 生成 JWT_SECRET
+# 按需修改 .env：数据库地址/密码、JWT_SECRET（openssl rand -base64 48 生成）
 docker compose up -d --build
 ```
 
 访问 <http://localhost>（`.env` 中 `WEB_PORT` 可改端口）。架构、运维、备份、排查详见 [docs/DEPLOY-MACOS.md](docs/DEPLOY-MACOS.md)。
 
-### 方式二：本地开发
+### 方式二：本地开发（连宿主机已有的 MySQL / Redis）
 
-#### 1. 启动 MySQL 与 Redis
-
-```bash
-docker compose -f docker-compose.dev.yml up -d
-```
-
-或使用自有实例，通过环境变量覆盖连接信息（见下表）。
+前端与后端在本机进程里跑，`localhost:3307` / `localhost:6379` 分别指向已有的 MySQL 8 与 Redis 6，
+库 `mystudent` 需事先存在（`CREATE DATABASE mystudent DEFAULT CHARACTER SET utf8mb4;`）。
 
 ### 2. 启动后端
 
@@ -118,10 +118,9 @@ npm run dev
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `MYSQL_HOST` / `MYSQL_PORT` | `localhost` / `3306` | MySQL 地址 |
-| `MYSQL_DATABASE` | `student_manager` | 库名（utf8mb4） |
-| `MYSQL_USERNAME` / `MYSQL_PASSWORD` | `root` / `root` | 账号密码 |
-| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / 空 | Redis 连接 |
+| `MYSQL_URL` | `jdbc:mysql://host.docker.internal:3307/mystudent?sslMode=REQUIRED&serverTimezone=Asia/Shanghai` | 完整 JDBC 连接串（容器内用 `host.docker.internal`，本机开发用 `localhost`） |
+| `MYSQL_USERNAME` / `MYSQL_PASSWORD` | `root` / `123456` | 账号密码 |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `host.docker.internal` / `6379` / 空 | Redis 连接（本机开发改成 `localhost`） |
 | `JWT_SECRET` | 内置开发密钥 | **生产环境必须替换** |
 | `JWT_EXPIRATION_MINUTES` | `120` | Token 有效期（分钟） |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | 允许的前端来源 |
