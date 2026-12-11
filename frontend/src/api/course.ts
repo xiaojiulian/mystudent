@@ -3,6 +3,7 @@ import type {
   Course,
   CourseForm,
   CourseQuery,
+  Enrollment,
   OptionItem,
   PageResult
 } from '@/types'
@@ -29,4 +30,9 @@ export function deleteCourse(id: number): Promise<void> {
 
 export function courseOptions(): Promise<OptionItem[]> {
   return request<OptionItem[]>({ url: '/courses/options', method: 'get' })
+}
+
+/** 课程选课名单（PG-11）。 */
+export function listCourseEnrollments(id: number): Promise<Enrollment[]> {
+  return request<Enrollment[]>({ url: `/courses/${id}/enrollments`, method: 'get' })
 }

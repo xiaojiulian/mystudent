@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
-import { menusForRole } from '@/config/menu'
+import { activeMenuPath, menusForRole } from '@/config/menu'
 import { roleLabel as toRoleLabel, roleTagType } from '@/config/roles'
 import { confirmAction } from '@/composables/useConfirm'
 
@@ -14,7 +14,7 @@ const userStore = useUserStore()
 
 const collapsed = ref(readCollapsed())
 
-const activeMenu = computed(() => route.path)
+const activeMenu = computed(() => activeMenuPath(route.path))
 const pageTitle = computed(() => (route.meta.title as string) || '')
 const roleText = computed(() => toRoleLabel(userStore.role))
 const roleTag = computed(() => roleTagType(userStore.role))

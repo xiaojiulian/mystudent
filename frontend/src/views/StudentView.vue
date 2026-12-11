@@ -1,20 +1,32 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { createStudent, deleteStudent, pageStudents, updateStudent } from '@/api/student'
+import {
+  createStudent,
+  deleteStudent,
+  downloadStudentTemplate,
+  exportStudents,
+  importStudents,
+  pageStudents,
+  updateStudent
+} from '@/api/student'
 import { classOptions } from '@/api/clazz'
 import { useUserStore } from '@/store/user'
 import { useListPage } from '@/composables/useListPage'
 import { confirmAction } from '@/composables/useConfirm'
 import { STUDENT_STATUS, GENDER, dictItem } from '@/utils/constants'
 import { errorMessage } from '@/utils/format'
+import { saveBlob, timestampedName } from '@/utils/download'
 import { focusFirstInvalidField } from '@/utils/a11y'
 import PageHeader from '@/components/PageHeader.vue'
 import FormDialog from '@/components/FormDialog.vue'
+import ImportDialog from '@/components/ImportDialog.vue'
 import TableEmpty from '@/components/TableEmpty.vue'
 import AsyncBlock from '@/components/AsyncBlock.vue'
 import type { OptionItem, Student, StudentForm, StudentQuery } from '@/types'
 
+const router = useRouter()
 const userStore = useUserStore()
 
 const clazzOptions = ref<OptionItem[]>([])
@@ -79,6 +91,42 @@ const hasFilter = computed(
 
 function statusMeta(status: number) {
   return dictItem(STUDENT_STATUS, status) ?? STUDENT_STATUS[0]
+}
+
+/** 导入 / 导出（PG-03 工具栏；导入仅对 A/T 开放）。 */
+const importVisible = ref(false)
+const exporting = ref(false)
+
+function openDetail(row: Student): void {
+  router.push({ name: 'student-detail', params: { id: row.id } })
+}
+
+function loadStudentTemplate(): Promise<Blob> {
+  return downloadStudentTemplate()
+}
+
+function handleImported(): void {
+  void load()
+}
+
+async function handleExport(): Promise<void> {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const blob = await exportStudents({
+      keyword: query.keyword || undefined,
+      clazzId: query.clazzId,
+      status: query.status
+    })
+    saveBlob(blob, timestampedName('学生名单'))
+    ElMessage.success('已导出当前筛选结果')
+  } catch (err) {
+    ElMessage.error(errorMessage(err, '导出失败，请重试'))
+  } finally {
+    exporting.value = false
+  }
 }
 
 async function loadOptions(): Promise<void> {
@@ -159,7 +207,7 @@ async function handleSubmit(): Promise<void> {
 async function handleDisable(row: Student): Promise<void> {
   // 停用（逻辑删除）语义文案：不说「同时删除成绩」，也不夸大（FR-STU-04 / BR-6 / FE-15）。
   const ok = await confirmAction(
-    `确认停用学生「${row.name}」？停用后该学生将无法再登录与参与选课。`,
+    `确认停用学生「${row.name}」？停用后该学生将无法再登录与参与选课，历史成绩与考勤记录保留。`,
     { title: '停用学生', confirmText: '停用' }
   )
   if (!ok) {
@@ -181,9 +229,26 @@ onMounted(async () => {
 
 <template>
   <div class="page-card">
-    <PageHeader title="学生管理" description="维护学生学籍档案：检索、新增、编辑与停用。">
+    <PageHeader title="学籍管理" description="维护学生学籍档案：检索、新增、编辑与停用。">
       <template #actions>
-        <el-button type="primary" :icon="'Plus'" @click="openCreate">新增学生</el-button>
+        <el-button
+          v-if="userStore.isAdmin || userStore.isTeacher"
+          :icon="'Upload'"
+          @click="importVisible = true"
+        >
+          导入
+        </el-button>
+        <el-button
+          v-if="userStore.isAdmin || userStore.isTeacher"
+          :icon="'Download'"
+          :loading="exporting"
+          @click="handleExport"
+        >
+          导出
+        </el-button>
+        <el-button v-if="userStore.isAdmin" type="primary" :icon="'Plus'" @click="openCreate">
+          新增学生
+        </el-button>
       </template>
     </PageHeader>
 
@@ -241,9 +306,20 @@ onMounted(async () => {
               <el-tag :type="statusMeta(row.status).tagType" size="small">{{ statusMeta(row.status).label }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="160" fixed="right" align="center">
+          <el-table-column label="操作" width="220" fixed="right" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" :aria-label="`编辑 ${row.name}`" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="primary" :aria-label="`查看 ${row.name} 的档案`" @click="openDetail(row)">
+                档案
+              </el-button>
+              <el-button
+                v-if="userStore.isAdmin"
+                link
+                type="primary"
+                :aria-label="`编辑 ${row.name}`"
+                @click="openEdit(row)"
+              >
+                编辑
+              </el-button>
               <el-button
                 v-if="userStore.isAdmin"
                 link
@@ -261,7 +337,7 @@ onMounted(async () => {
               :filtered="hasFilter"
               empty-text="暂无学生数据"
               filtered-text="没有符合条件的学生"
-              create-text="新增学生"
+              :create-text="userStore.isAdmin ? '新增学生' : undefined"
               @clear="reset"
               @create="openCreate"
             />
@@ -366,5 +442,15 @@ onMounted(async () => {
         </el-row>
       </el-form>
     </FormDialog>
+
+    <ImportDialog
+      v-model="importVisible"
+      title="导入学生"
+      :load-template="loadStudentTemplate"
+      template-filename="学生导入模板"
+      :upload="importStudents"
+      :max-rows="1000"
+      @imported="handleImported"
+    />
   </div>
 </template>
