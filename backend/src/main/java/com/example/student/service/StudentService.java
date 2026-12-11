@@ -22,4 +22,10 @@ public interface StudentService extends IService<Student> {
     void delete(Long id);
 
     List<OptionVO> options(String keyword);
+
+    /** 学生本人档案（仅 STUDENT，仅本人）。 */
+    StudentVO me();
+
+    /** 导出：与列表同筛选条件、同数据范围的全量数据。 */
+    List<StudentVO> exportData(String keyword, Long clazzId, Integer status);
 }

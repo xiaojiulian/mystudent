@@ -15,6 +15,7 @@ import com.example.student.service.ClazzService;
 import com.example.student.vo.ClazzVO;
 import com.example.student.vo.OptionVO;
 import com.example.student.vo.PageResult;
+import com.example.student.vo.StudentVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -115,9 +116,58 @@ public class ClazzServiceImpl extends ServiceImpl<ClazzMapper, Clazz> implements
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public int assign(Long clazzId, List<Long> studentIds) {
+        if (getById(clazzId) == null) {
+            throw new BusinessException(404, "班级不存在");
+        }
+        if (studentIds == null || studentIds.isEmpty()) {
+            return 0;
+        }
+        int updated = 0;
+        List<Student> students = studentMapper.selectBatchIds(studentIds);
+        if (students.size() != studentIds.size()) {
+            throw new BusinessException("存在无效的学生记录");
+        }
+        for (Student student : students) {
+            student.setClazzId(clazzId);
+            studentMapper.updateById(student);
+            updated++;
+        }
+        return updated;
+    }
+
+    @Override
+    public List<StudentVO> students(Long clazzId) {
+        if (getById(clazzId) == null) {
+            throw new BusinessException(404, "班级不存在");
+        }
+        Clazz clazz = getById(clazzId);
+        return studentMapper.selectList(Wrappers.<Student>lambdaQuery()
+                        .eq(Student::getClazzId, clazzId)
+                        .orderByAsc(Student::getStudentNo))
+                .stream()
+                .map(student -> new StudentVO(
+                        student.getId(),
+                        student.getStudentNo(),
+                        student.getName(),
+                        student.getGender(),
+                        student.getBirthday(),
+                        student.getClazzId(),
+                        clazz.getClassName(),
+                        student.getPhone(),
+                        student.getEmail(),
+                        student.getEnrollmentDate(),
+                        student.getStatus(),
+                        student.getAddress(),
+                        student.getCreatedAt()))
+                .toList();
+    }
+
     private Map<Long, Long> studentCounts() {
         Map<Long, Long> counts = new java.util.HashMap<>();
-        for (Map<String, Object> row : studentMapper.countByClazz()) {
+        for (Map<String, Object> row : studentMapper.countByClazz(null)) {
             Object id = row.get("clazzId");
             Object value = row.get("value");
             if (id instanceof Number idNumber && value instanceof Number valueNumber) {
@@ -132,7 +182,7 @@ public class ClazzServiceImpl extends ServiceImpl<ClazzMapper, Clazz> implements
                 .eq(Clazz::getClassNo, classNo)
                 .ne(excludeId != null, Clazz::getId, excludeId));
         if (count > 0) {
-            throw new BusinessException("班级编号已存在");
+            throw new BusinessException(409, "班级编号已存在");
         }
     }
 

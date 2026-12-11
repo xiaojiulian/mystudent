@@ -106,7 +106,7 @@ public class TeacherServiceImpl extends ServiceImpl<TeacherMapper, Teacher> impl
                 .eq(Teacher::getTeacherNo, teacherNo)
                 .ne(excludeId != null, Teacher::getId, excludeId));
         if (count > 0) {
-            throw new BusinessException("工号已存在");
+            throw new BusinessException(409, "工号已存在");
         }
     }
 

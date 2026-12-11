@@ -6,6 +6,7 @@ import com.example.student.entity.Clazz;
 import com.example.student.vo.ClazzVO;
 import com.example.student.vo.OptionVO;
 import com.example.student.vo.PageResult;
+import com.example.student.vo.StudentVO;
 
 import java.util.List;
 
@@ -22,4 +23,10 @@ public interface ClazzService extends IService<Clazz> {
     void delete(Long id);
 
     List<OptionVO> options();
+
+    /** 分班 / 调班：把学生批量调整到指定班级（仅 ADMIN）。 */
+    int assign(Long clazzId, List<Long> studentIds);
+
+    /** 班级学生名单。 */
+    List<StudentVO> students(Long clazzId);
 }

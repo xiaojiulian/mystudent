@@ -23,11 +23,17 @@ public class SysUser {
 
     private String realName;
 
-    /** ADMIN / TEACHER */
+    /** ADMIN / TEACHER / STUDENT */
     private String role;
 
     /** 1 启用 0 禁用 */
     private Integer status;
+
+    /** 绑定的教师档案 */
+    private Long teacherId;
+
+    /** 绑定的学生档案 */
+    private Long studentId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
@@ -81,6 +87,22 @@ public class SysUser {
 
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    public Long getTeacherId() {
+        return teacherId;
+    }
+
+    public void setTeacherId(Long teacherId) {
+        this.teacherId = teacherId;
+    }
+
+    public Long getStudentId() {
+        return studentId;
+    }
+
+    public void setStudentId(Long studentId) {
+        this.studentId = studentId;
     }
 
     public LocalDateTime getCreatedAt() {

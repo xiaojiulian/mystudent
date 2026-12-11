@@ -18,6 +18,7 @@ public record ScoreVO(
         BigDecimal score,
         String examTerm,
         String remark,
+        String updatedByName,
         LocalDateTime createdAt
 ) {
 }

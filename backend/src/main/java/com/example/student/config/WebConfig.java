@@ -1,6 +1,7 @@
 package com.example.student.config;
 
 import com.example.student.security.AuthInterceptor;
+import com.example.student.security.AuthorizationInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -11,11 +12,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final AuthorizationInterceptor authorizationInterceptor;
     private final String[] allowedOrigins;
 
     public WebConfig(AuthInterceptor authInterceptor,
+                     AuthorizationInterceptor authorizationInterceptor,
                      @Value("${app.cors.allowed-origins}") String allowedOrigins) {
         this.authInterceptor = authInterceptor;
+        this.authorizationInterceptor = authorizationInterceptor;
         this.allowedOrigins = allowedOrigins.split(",");
     }
 
@@ -28,6 +32,9 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/auth/captcha",
                         "/error"
                 );
+        // 角色门拦截器：在鉴权之后执行，读取 @RequireRole 注解
+        registry.addInterceptor(authorizationInterceptor)
+                .addPathPatterns("/api/**");
     }
 
     @Override

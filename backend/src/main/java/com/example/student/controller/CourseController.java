@@ -3,7 +3,9 @@ package com.example.student.controller;
 import com.example.student.dto.CourseDTO;
 import com.example.student.security.UserContext;
 import com.example.student.service.CourseService;
+import com.example.student.service.EnrollmentService;
 import com.example.student.vo.CourseVO;
+import com.example.student.vo.EnrollmentVO;
 import com.example.student.vo.OptionVO;
 import com.example.student.vo.PageResult;
 import com.example.student.vo.Result;
@@ -28,9 +30,11 @@ import java.util.List;
 public class CourseController {
 
     private final CourseService courseService;
+    private final EnrollmentService enrollmentService;
 
-    public CourseController(CourseService courseService) {
+    public CourseController(CourseService courseService, EnrollmentService enrollmentService) {
         this.courseService = courseService;
+        this.enrollmentService = enrollmentService;
     }
 
     @Operation(summary = "分页查询课程")
@@ -75,5 +79,11 @@ public class CourseController {
         UserContext.requireAdmin();
         courseService.delete(id);
         return Result.ok();
+    }
+
+    @Operation(summary = "课程选课名单（管理员 / 所授教师）")
+    @GetMapping("/{id}/enrollments")
+    public Result<List<EnrollmentVO>> enrollments(@PathVariable Long id) {
+        return Result.ok(enrollmentService.courseEnrollments(id));
     }
 }

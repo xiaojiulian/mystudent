@@ -50,7 +50,8 @@ public class AuthInterceptor implements HandlerInterceptor {
             Long userId = claims.get("uid", Long.class);
             String role = claims.get("role", String.class);
             String realName = claims.get("realName", String.class);
-            UserContext.set(new UserInfoVO(userId, username, realName, role));
+            Long refId = claims.get("refId", Long.class);
+            UserContext.set(new UserInfoVO(userId, username, realName, role, refId));
             return true;
         } catch (JwtException | IllegalArgumentException ex) {
             writeUnauthorized(response, "登录状态已失效，请重新登录");

@@ -34,6 +34,16 @@ public class Course {
     /** 1 必修 2 选修 */
     private Integer courseType;
 
+    /** 选课容量，0 表示不限 */
+    private Integer capacity;
+
+    private LocalDateTime enrollStart;
+
+    private LocalDateTime enrollEnd;
+
+    /** 开放年级（入学年份逗号分隔），空表示全部 */
+    private String openGrades;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 
@@ -105,6 +115,38 @@ public class Course {
 
     public void setCourseType(Integer courseType) {
         this.courseType = courseType;
+    }
+
+    public Integer getCapacity() {
+        return capacity;
+    }
+
+    public void setCapacity(Integer capacity) {
+        this.capacity = capacity;
+    }
+
+    public LocalDateTime getEnrollStart() {
+        return enrollStart;
+    }
+
+    public void setEnrollStart(LocalDateTime enrollStart) {
+        this.enrollStart = enrollStart;
+    }
+
+    public LocalDateTime getEnrollEnd() {
+        return enrollEnd;
+    }
+
+    public void setEnrollEnd(LocalDateTime enrollEnd) {
+        this.enrollEnd = enrollEnd;
+    }
+
+    public String getOpenGrades() {
+        return openGrades;
+    }
+
+    public void setOpenGrades(String openGrades) {
+        this.openGrades = openGrades;
     }
 
     public LocalDateTime getCreatedAt() {

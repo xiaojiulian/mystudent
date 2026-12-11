@@ -2,12 +2,16 @@ package com.example.student.config;
 
 import com.example.student.entity.Clazz;
 import com.example.student.entity.Course;
+import com.example.student.entity.CourseSchedule;
+import com.example.student.entity.Enrollment;
 import com.example.student.entity.Score;
 import com.example.student.entity.Student;
 import com.example.student.entity.SysUser;
 import com.example.student.entity.Teacher;
 import com.example.student.mapper.ClazzMapper;
 import com.example.student.mapper.CourseMapper;
+import com.example.student.mapper.CourseScheduleMapper;
+import com.example.student.mapper.EnrollmentMapper;
 import com.example.student.mapper.ScoreMapper;
 import com.example.student.mapper.StudentMapper;
 import com.example.student.mapper.SysUserMapper;
@@ -22,12 +26,14 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Random;
 
 /**
  * 首次启动时写入演示账号与基础数据，便于直接体验系统。
  * 通过 INIT_DATA_ENABLED=false 可关闭。
+ * 口令一律经 BCrypt 存储；日志不打印任何明文口令（BR-10 / AC-B15）。
  */
 @Component
 public class DataInitializer implements ApplicationRunner {
@@ -35,28 +41,43 @@ public class DataInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
 
     private final boolean enabled;
+    private final String adminPassword;
+    private final String teacherPassword;
+    private final String studentPassword;
     private final SysUserMapper sysUserMapper;
     private final TeacherMapper teacherMapper;
     private final ClazzMapper clazzMapper;
     private final StudentMapper studentMapper;
     private final CourseMapper courseMapper;
+    private final CourseScheduleMapper courseScheduleMapper;
+    private final EnrollmentMapper enrollmentMapper;
     private final ScoreMapper scoreMapper;
     private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(@Value("${app.init-data.enabled:true}") boolean enabled,
+                           @Value("${app.init-data.admin-password:Admin@12345}") String adminPassword,
+                           @Value("${app.init-data.teacher-password:Teacher@12345}") String teacherPassword,
+                           @Value("${app.init-data.student-password:Student@12345}") String studentPassword,
                            SysUserMapper sysUserMapper,
                            TeacherMapper teacherMapper,
                            ClazzMapper clazzMapper,
                            StudentMapper studentMapper,
                            CourseMapper courseMapper,
+                           CourseScheduleMapper courseScheduleMapper,
+                           EnrollmentMapper enrollmentMapper,
                            ScoreMapper scoreMapper,
                            PasswordEncoder passwordEncoder) {
         this.enabled = enabled;
+        this.adminPassword = adminPassword;
+        this.teacherPassword = teacherPassword;
+        this.studentPassword = studentPassword;
         this.sysUserMapper = sysUserMapper;
         this.teacherMapper = teacherMapper;
         this.clazzMapper = clazzMapper;
         this.studentMapper = studentMapper;
         this.courseMapper = courseMapper;
+        this.courseScheduleMapper = courseScheduleMapper;
+        this.enrollmentMapper = enrollmentMapper;
         this.scoreMapper = scoreMapper;
         this.passwordEncoder = passwordEncoder;
     }
@@ -66,30 +87,42 @@ public class DataInitializer implements ApplicationRunner {
         if (!enabled) {
             return;
         }
-        seedUsers();
         seedTeachers();
         seedClazzes();
         seedStudents();
         seedCourses();
+        seedSchedules();
+        seedUsers();
         seedScores();
+        seedEnrollments();
     }
 
     private void seedUsers() {
         if (sysUserMapper.selectCount(null) > 0) {
             return;
         }
-        sysUserMapper.insert(buildUser("admin", "123456", "系统管理员", "ADMIN"));
-        sysUserMapper.insert(buildUser("teacher01", "123456", "张伟", "TEACHER"));
-        log.info("已初始化演示账号：admin / 123456，teacher01 / 123456");
+        List<Teacher> teachers = teacherMapper.selectList(null);
+        List<Student> students = studentMapper.selectList(null);
+        sysUserMapper.insert(buildUser("admin", adminPassword, "系统管理员", "ADMIN", null, null));
+        sysUserMapper.insert(buildUser("teacher01", teacherPassword, "张伟", "TEACHER",
+                teachers.isEmpty() ? null : teachers.get(0).getId(), null));
+        sysUserMapper.insert(buildUser("student01", studentPassword,
+                students.isEmpty() ? "演示学生" : students.get(0).getName(), "STUDENT", null,
+                students.isEmpty() ? null : students.get(0).getId()));
+        // 不打印任何明文口令（凭据经安全渠道交付，见 docs/DEPLOY-MACOS.md）
+        log.info("已初始化演示账号 admin / teacher01 / student01（口令经环境变量配置，未写入日志）");
     }
 
-    private SysUser buildUser(String username, String rawPassword, String realName, String role) {
+    private SysUser buildUser(String username, String rawPassword, String realName, String role,
+                              Long teacherId, Long studentId) {
         SysUser user = new SysUser();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setRealName(realName);
         user.setRole(role);
         user.setStatus(1);
+        user.setTeacherId(teacherId);
+        user.setStudentId(studentId);
         return user;
     }
 
@@ -177,19 +210,23 @@ public class DataInitializer implements ApplicationRunner {
         if (courseMapper.selectCount(null) > 0) {
             return;
         }
+        // courseNo, name, credit, hours, teacherIdx, semester, type, capacity, openGrades
         Object[][] data = {
-                {"CS101", "程序设计基础", "4.0", 64, 0, "2024-2025-1", 1},
-                {"CS102", "数据结构", "4.0", 64, 0, "2024-2025-1", 1},
-                {"CS103", "数据库原理", "3.5", 56, 1, "2024-2025-2", 1},
-                {"CS104", "操作系统", "4.0", 64, 1, "2024-2025-2", 1},
-                {"SE201", "软件工程导论", "3.0", 48, 2, "2024-2025-1", 1},
-                {"MA101", "高等数学", "5.0", 80, 3, "2024-2025-1", 1},
-                {"MA102", "线性代数", "3.0", 48, 3, "2024-2025-2", 1},
-                {"BD201", "大数据技术基础", "3.5", 56, 4, "2024-2025-1", 2},
-                {"AI201", "机器学习导论", "3.5", 56, 5, "2024-2025-2", 2},
-                {"CS105", "计算机网络", "3.5", 56, 1, "2024-2025-2", 1}
+                {"CS101", "程序设计基础", "4.0", 64, 0, "2024-2025-1", 1, 40, "2024"},
+                {"CS102", "数据结构", "4.0", 64, 0, "2024-2025-1", 1, 30, null},
+                {"CS103", "数据库原理", "3.5", 56, 1, "2024-2025-2", 1, 2, null},
+                {"CS104", "操作系统", "4.0", 64, 1, "2024-2025-2", 1, 0, null},
+                {"SE201", "软件工程导论", "3.0", 48, 2, "2024-2025-1", 1, 0, null},
+                {"MA101", "高等数学", "5.0", 80, 3, "2024-2025-1", 1, 0, null},
+                {"MA102", "线性代数", "3.0", 48, 3, "2024-2025-2", 1, 0, null},
+                {"BD201", "大数据技术基础", "3.5", 56, 4, "2024-2025-1", 2, 0, null},
+                {"AI201", "机器学习导论", "3.5", 56, 5, "2024-2025-2", 2, 0, null},
+                {"CS105", "计算机网络", "3.5", 56, 1, "2024-2025-2", 1, 0, null}
         };
         List<Teacher> teachers = teacherMapper.selectList(null);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime start = now.minusDays(7);
+        LocalDateTime end = now.plusMonths(3);
         for (Object[] row : data) {
             Course course = new Course();
             course.setCourseNo((String) row[0]);
@@ -201,7 +238,27 @@ public class DataInitializer implements ApplicationRunner {
             }
             course.setSemester((String) row[5]);
             course.setCourseType((Integer) row[6]);
+            course.setCapacity((Integer) row[7]);
+            course.setOpenGrades((String) row[8]);
+            course.setEnrollStart(start);
+            course.setEnrollEnd(end);
             courseMapper.insert(course);
+        }
+    }
+
+    private void seedSchedules() {
+        if (courseScheduleMapper.selectCount(null) > 0) {
+            return;
+        }
+        List<Course> courses = courseMapper.selectList(null);
+        // 两门课程安排在同一时段，便于演示「时间冲突」校验
+        for (int i = 0; i < courses.size(); i++) {
+            CourseSchedule schedule = new CourseSchedule();
+            schedule.setCourseId(courses.get(i).getId());
+            schedule.setWeekday(1 + (i % 5));
+            schedule.setStartSection(1 + (i % 2) * 2);
+            schedule.setEndSection(schedule.getStartSection() + 1);
+            courseScheduleMapper.insert(schedule);
         }
     }
 
@@ -227,6 +284,28 @@ public class DataInitializer implements ApplicationRunner {
                 score.setRemark(null);
                 scoreMapper.insert(score);
             }
+        }
+    }
+
+    private void seedEnrollments() {
+        if (enrollmentMapper.selectCount(null) > 0) {
+            return;
+        }
+        List<Student> students = studentMapper.selectList(null);
+        List<Course> courses = courseMapper.selectList(null);
+        if (students.isEmpty() || courses.isEmpty()) {
+            return;
+        }
+        Course target = courses.get(0);
+        int limit = Math.min(students.size(), target.getCapacity() == null || target.getCapacity() <= 0
+                ? students.size() : target.getCapacity());
+        for (int i = 0; i < limit; i++) {
+            Enrollment enrollment = new Enrollment();
+            enrollment.setStudentId(students.get(i).getId());
+            enrollment.setCourseId(target.getId());
+            enrollment.setEnrollTime(LocalDateTime.now());
+            enrollment.setStatus(1);
+            enrollmentMapper.insert(enrollment);
         }
     }
 }
