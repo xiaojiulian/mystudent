@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS attendance (
     status          TINYINT      NOT NULL,
     recorder_id     BIGINT       NULL,
     remark          VARCHAR(200) NULL,
+    leave_id        BIGINT       NULL,
     created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted         TINYINT      NOT NULL DEFAULT 0,

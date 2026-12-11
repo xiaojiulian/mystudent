@@ -2,6 +2,7 @@ package com.example.student.controller;
 
 import com.example.student.dto.ClazzAssignDTO;
 import com.example.student.dto.ClazzDTO;
+import com.example.student.security.RequireRole;
 import com.example.student.security.UserContext;
 import com.example.student.service.ClazzService;
 import com.example.student.vo.ClazzVO;
@@ -57,14 +58,16 @@ public class ClazzController {
         return Result.ok(clazzService.detail(id));
     }
 
-    @Operation(summary = "新增班级")
+    @Operation(summary = "新增班级（仅管理员）")
     @PostMapping
+    @RequireRole(UserContext.ADMIN)
     public Result<ClazzVO> create(@Valid @RequestBody ClazzDTO dto) {
         return Result.ok(clazzService.create(dto));
     }
 
-    @Operation(summary = "修改班级")
+    @Operation(summary = "修改班级（仅管理员）")
     @PutMapping("/{id}")
+    @RequireRole(UserContext.ADMIN)
     public Result<ClazzVO> update(@PathVariable Long id, @Valid @RequestBody ClazzDTO dto) {
         return Result.ok(clazzService.update(id, dto));
     }

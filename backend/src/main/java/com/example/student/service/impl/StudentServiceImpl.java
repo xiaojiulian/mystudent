@@ -69,7 +69,7 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
 
     @Override
     public StudentVO me() {
-        return detail(dataScope.currentStudentId());
+        return loadDetail(dataScope.currentStudentId());
     }
 
     @Override
@@ -102,6 +102,23 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
 
     @Override
     public StudentVO detail(Long id) {
+        // 数据范围（FR-AUTH-04 / D-3）：学生仅看本人、教师仅看所辖（所辖班级 ∪ 所授课程在选学生）
+        if (UserContext.isStudent()) {
+            Long own = dataScope.currentStudentId();
+            if (!own.equals(id)) {
+                throw new BusinessException(403, "仅能查看本人档案");
+            }
+        } else if (UserContext.isTeacher()) {
+            Set<Long> scope = dataScope.teacherStudentIds(dataScope.currentTeacherId());
+            if (!scope.contains(id)) {
+                throw new BusinessException(403, "无权查看该学生档案");
+            }
+        }
+        return loadDetail(id);
+    }
+
+    /** 越权校验通过后的实体读取（detail/me 共用），不含角色判断。 */
+    private StudentVO loadDetail(Long id) {
         Student student = getById(id);
         if (student == null) {
             throw new BusinessException(404, "学生不存在");
@@ -118,7 +135,7 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
         Student student = new Student();
         apply(student, dto);
         save(student);
-        return detail(student.getId());
+        return loadDetail(student.getId());
     }
 
     @Override
@@ -132,7 +149,7 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
         ensureClazzExists(dto.clazzId());
         apply(student, dto);
         updateById(student);
-        return detail(id);
+        return loadDetail(id);
     }
 
     @Override
@@ -148,11 +165,23 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
 
     @Override
     public List<OptionVO> options(String keyword) {
+        // 学生无权枚举全校学生下拉（D-3：明细/选项类越权 403）
+        if (UserContext.isStudent()) {
+            throw new BusinessException(403, "无权枚举学生名单");
+        }
+        Set<Long> scope = null;
+        if (UserContext.isTeacher()) {
+            scope = dataScope.teacherStudentIds(dataScope.currentTeacherId());
+            if (scope.isEmpty()) {
+                return List.of();
+            }
+        }
         return list(Wrappers.<Student>lambdaQuery()
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
                         .like(Student::getName, keyword)
                         .or()
                         .like(Student::getStudentNo, keyword))
+                .in(scope != null, Student::getId, scope)
                 .orderByAsc(Student::getStudentNo)
                 .last("LIMIT 100"))
                 .stream()

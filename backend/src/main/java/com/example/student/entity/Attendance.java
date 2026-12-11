@@ -32,6 +32,9 @@ public class Attendance {
 
     private String remark;
 
+    /** 来源请假申请 id：审批通过改写时写入，用于精确回滚（F-4）。 */
+    private Long leaveId;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 
@@ -95,6 +98,14 @@ public class Attendance {
 
     public void setRemark(String remark) {
         this.remark = remark;
+    }
+
+    public Long getLeaveId() {
+        return leaveId;
+    }
+
+    public void setLeaveId(Long leaveId) {
+        this.leaveId = leaveId;
     }
 
     public LocalDateTime getCreatedAt() {

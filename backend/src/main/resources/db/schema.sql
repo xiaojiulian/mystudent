@@ -170,6 +170,7 @@ CREATE TABLE IF NOT EXISTS attendance (
     status          TINYINT      NOT NULL COMMENT '1出勤 2迟到 3请假 4缺勤',
     recorder_id     BIGINT       NULL COMMENT '记录人（sys_user.id）',
     remark          VARCHAR(200) NULL,
+    leave_id        BIGINT       NULL COMMENT '来源请假申请（审批通过写入，用于精确回滚）',
     created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted         TINYINT      NOT NULL DEFAULT 0,
@@ -406,6 +407,15 @@ SET @ddl = (SELECT IF(COUNT(*) = 0,
     'ALTER TABLE score ADD UNIQUE KEY uk_score_active (active_score_key)',
     'SELECT 1') FROM information_schema.STATISTICS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'score' AND INDEX_NAME = 'uk_score_active');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 考勤：来源请假申请（F-4 精确回滚；仅审批写入，可为空）
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE attendance ADD COLUMN leave_id BIGINT NULL COMMENT ''来源请假申请（审批通过写入）''',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'attendance' AND COLUMN_NAME = 'leave_id');
 PREPARE stmt FROM @ddl;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;

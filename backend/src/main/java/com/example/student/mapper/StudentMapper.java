@@ -13,12 +13,14 @@ import java.util.Map;
 public interface StudentMapper extends BaseMapper<Student> {
 
     /**
-     * 各班学生人数（看板柱状图）。与 D-5 学生总数同口径：未删除且状态 ∈ {在读, 休学}。
+     * 各班学生人数（看板柱状图 / 班级列表 studentCount）。与 D-5 学生总数同口径：未删除且状态 ∈ {在读, 休学}。
      * clazzIds 非空时仅统计指定班级（教师范围）。
+     * 注意：别名一律 snake_case —— MySQL 保留列标签大小写，H2（DATABASE_TO_LOWER）会小写化，
+     * 取值方（ClazzServiceImpl / DashboardService）按同一键读取，避免受测环境键名不匹配。
      */
     @Select("""
             <script>
-            SELECT c.id AS clazzId, c.class_name AS name, COUNT(s.id) AS value
+            SELECT c.id AS clazz_id, c.class_name AS name, COUNT(s.id) AS value
             FROM clazz c
             LEFT JOIN student s ON s.clazz_id = c.id AND s.deleted = 0 AND s.status IN (1, 2)
             WHERE c.deleted = 0

@@ -78,14 +78,16 @@ public class StudentController {
         return Result.ok(studentService.detail(id));
     }
 
-    @Operation(summary = "新增学生")
+    @Operation(summary = "新增学生（仅管理员）")
     @PostMapping
+    @RequireRole(UserContext.ADMIN)
     public Result<StudentVO> create(@Valid @RequestBody StudentDTO dto) {
         return Result.ok(studentService.create(dto));
     }
 
-    @Operation(summary = "修改学生")
+    @Operation(summary = "修改学生（仅管理员）")
     @PutMapping("/{id}")
+    @RequireRole(UserContext.ADMIN)
     public Result<StudentVO> update(@PathVariable Long id, @Valid @RequestBody StudentDTO dto) {
         return Result.ok(studentService.update(id, dto));
     }

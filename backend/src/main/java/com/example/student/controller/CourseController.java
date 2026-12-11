@@ -1,6 +1,7 @@
 package com.example.student.controller;
 
 import com.example.student.dto.CourseDTO;
+import com.example.student.security.RequireRole;
 import com.example.student.security.UserContext;
 import com.example.student.service.CourseService;
 import com.example.student.service.EnrollmentService;
@@ -61,14 +62,16 @@ public class CourseController {
         return Result.ok(courseService.detail(id));
     }
 
-    @Operation(summary = "新增课程")
+    @Operation(summary = "新增课程（仅管理员）")
     @PostMapping
+    @RequireRole(UserContext.ADMIN)
     public Result<CourseVO> create(@Valid @RequestBody CourseDTO dto) {
         return Result.ok(courseService.create(dto));
     }
 
-    @Operation(summary = "修改课程")
+    @Operation(summary = "修改课程（仅管理员）")
     @PutMapping("/{id}")
+    @RequireRole(UserContext.ADMIN)
     public Result<CourseVO> update(@PathVariable Long id, @Valid @RequestBody CourseDTO dto) {
         return Result.ok(courseService.update(id, dto));
     }

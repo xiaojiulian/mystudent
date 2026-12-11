@@ -105,6 +105,8 @@ public class ScoreServiceImpl extends ServiceImpl<ScoreMapper, Score> implements
         }
         ensureReferences(dto);
         ensureWritable(score.getCourseId());
+        // F-3：修改可携带新的 courseId，必须同时校验新归属，防止把成绩改挂到他人课程
+        ensureWritable(dto.courseId());
         ensureScoreRange(dto.score());
         ensureNotDuplicated(dto, id);
         BigDecimal before = score.getScore();

@@ -3,13 +3,17 @@ package com.example.student.security;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.example.student.entity.Clazz;
 import com.example.student.entity.Course;
+import com.example.student.entity.Enrollment;
+import com.example.student.entity.Student;
 import com.example.student.exception.BusinessException;
 import com.example.student.mapper.ClazzMapper;
 import com.example.student.mapper.CourseMapper;
+import com.example.student.mapper.EnrollmentMapper;
+import com.example.student.mapper.StudentMapper;
 import com.example.student.vo.UserInfoVO;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -20,12 +24,22 @@ import java.util.stream.Collectors;
 @Component
 public class DataScope {
 
+    /** 选课记录状态：1 已选。 */
+    private static final int ENROLL_STATUS_ACTIVE = 1;
+
     private final CourseMapper courseMapper;
     private final ClazzMapper clazzMapper;
+    private final StudentMapper studentMapper;
+    private final EnrollmentMapper enrollmentMapper;
 
-    public DataScope(CourseMapper courseMapper, ClazzMapper clazzMapper) {
+    public DataScope(CourseMapper courseMapper,
+                     ClazzMapper clazzMapper,
+                     StudentMapper studentMapper,
+                     EnrollmentMapper enrollmentMapper) {
         this.courseMapper = courseMapper;
         this.clazzMapper = clazzMapper;
+        this.studentMapper = studentMapper;
+        this.enrollmentMapper = enrollmentMapper;
     }
 
     /**
@@ -70,5 +84,36 @@ public class DataScope {
                         .eq(Clazz::getHeadTeacherId, teacherId)
                         .select(Clazz::getId))
                 .stream().map(Clazz::getId).collect(Collectors.toSet());
+    }
+
+    /**
+     * 教师可见的学生 id 集合：所辖班级（任班主任）∪ 所授课程的在选学生（FR-AUTH-04 / D-3）。
+     * 明细类接口据此判断「所辖」；集合为空表示教师无任何可见学生。
+     */
+    public Set<Long> teacherStudentIds(Long teacherId) {
+        Set<Long> studentIds = new HashSet<>();
+        Set<Long> clazzIds = teacherClazzIds(teacherId);
+        if (!clazzIds.isEmpty()) {
+            studentMapper.selectList(Wrappers.<Student>lambdaQuery()
+                            .in(Student::getClazzId, clazzIds)
+                            .select(Student::getId))
+                    .forEach(student -> studentIds.add(student.getId()));
+        }
+        Set<Long> courseIds = teacherCourseIds(teacherId);
+        if (!courseIds.isEmpty()) {
+            enrollmentMapper.selectList(Wrappers.<Enrollment>lambdaQuery()
+                            .in(Enrollment::getCourseId, courseIds)
+                            .eq(Enrollment::getStatus, ENROLL_STATUS_ACTIVE)
+                            .select(Enrollment::getStudentId))
+                    .forEach(enrollment -> studentIds.add(enrollment.getStudentId()));
+        }
+        return studentIds;
+    }
+
+    /**
+     * 教师是否为指定班级的班主任（班级名单等班级级明细的「所辖」口径）。
+     */
+    public boolean teacherOwnsClazz(Long teacherId, Long clazzId) {
+        return clazzId != null && teacherClazzIds(teacherId).contains(clazzId);
     }
 }

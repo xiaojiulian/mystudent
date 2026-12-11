@@ -11,6 +11,8 @@ import com.example.student.exception.BusinessException;
 import com.example.student.mapper.ClazzMapper;
 import com.example.student.mapper.StudentMapper;
 import com.example.student.mapper.TeacherMapper;
+import com.example.student.security.DataScope;
+import com.example.student.security.UserContext;
 import com.example.student.service.ClazzService;
 import com.example.student.vo.ClazzVO;
 import com.example.student.vo.OptionVO;
@@ -29,10 +31,12 @@ public class ClazzServiceImpl extends ServiceImpl<ClazzMapper, Clazz> implements
 
     private final TeacherMapper teacherMapper;
     private final StudentMapper studentMapper;
+    private final DataScope dataScope;
 
-    public ClazzServiceImpl(TeacherMapper teacherMapper, StudentMapper studentMapper) {
+    public ClazzServiceImpl(TeacherMapper teacherMapper, StudentMapper studentMapper, DataScope dataScope) {
         this.teacherMapper = teacherMapper;
         this.studentMapper = studentMapper;
+        this.dataScope = dataScope;
     }
 
     @Override
@@ -140,10 +144,20 @@ public class ClazzServiceImpl extends ServiceImpl<ClazzMapper, Clazz> implements
 
     @Override
     public List<StudentVO> students(Long clazzId) {
-        if (getById(clazzId) == null) {
+        Clazz clazz = getById(clazzId);
+        if (clazz == null) {
             throw new BusinessException(404, "班级不存在");
         }
-        Clazz clazz = getById(clazzId);
+        // 数据范围（FR-AUTH-04 / D-3）：学生无权；教师仅限所辖班级（本人任班主任的班级）
+        if (UserContext.isStudent()) {
+            throw new BusinessException(403, "无权查看班级名单");
+        }
+        if (UserContext.isTeacher()) {
+            Long teacherId = dataScope.currentTeacherId();
+            if (!dataScope.teacherOwnsClazz(teacherId, clazzId)) {
+                throw new BusinessException(403, "无权查看该班级名单");
+            }
+        }
         return studentMapper.selectList(Wrappers.<Student>lambdaQuery()
                         .eq(Student::getClazzId, clazzId)
                         .orderByAsc(Student::getStudentNo))
@@ -168,7 +182,8 @@ public class ClazzServiceImpl extends ServiceImpl<ClazzMapper, Clazz> implements
     private Map<Long, Long> studentCounts() {
         Map<Long, Long> counts = new java.util.HashMap<>();
         for (Map<String, Object> row : studentMapper.countByClazz(null)) {
-            Object id = row.get("clazzId");
+            // 别名统一 snake_case：MySQL 保留列标签大小写，H2（DATABASE_TO_LOWER）会小写化，两者取同一键
+            Object id = row.get("clazz_id");
             Object value = row.get("value");
             if (id instanceof Number idNumber && value instanceof Number valueNumber) {
                 counts.put(idNumber.longValue(), valueNumber.longValue());

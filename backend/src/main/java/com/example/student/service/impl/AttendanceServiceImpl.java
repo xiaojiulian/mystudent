@@ -42,6 +42,10 @@ public class AttendanceServiceImpl implements AttendanceService {
     private static final int STATUS_LEAVE = 3;
     private static final int STATUS_ABSENT = 4;
 
+    /** 由请假审批写入的考勤备注标记：用于精确回滚，避免误改其他请假记录（F-4）。 */
+    static final String LEAVE_REMARK = "请假审批通过";
+    static final String LEAVE_ROLLBACK_REMARK = "请假未通过";
+
     private final AttendanceMapper attendanceMapper;
     private final CourseMapper courseMapper;
     private final StudentMapper studentMapper;
@@ -70,9 +74,13 @@ public class AttendanceServiceImpl implements AttendanceService {
                 throw new BusinessException("学生不存在：" + item.studentId());
             }
             int status = item.status();
-            // BR-5：已审批通过的请假如被记为缺勤，按「请假」计
-            if (status == STATUS_ABSENT && hasApprovedLeave(item.studentId(), dto.courseId(), dto.attendanceDate())) {
-                status = STATUS_LEAVE;
+            Long sourceLeaveId = null;
+            // BR-5：已审批通过的请假如被记为缺勤，按「请假」计，并记录来源申请（供 F-4 精确回滚）
+            if (status == STATUS_ABSENT) {
+                sourceLeaveId = approvedLeaveId(item.studentId(), dto.courseId(), dto.attendanceDate());
+                if (sourceLeaveId != null) {
+                    status = STATUS_LEAVE;
+                }
             }
             Attendance existing = attendanceMapper.selectOne(Wrappers.<Attendance>lambdaQuery()
                     .eq(Attendance::getStudentId, item.studentId())
@@ -86,11 +94,14 @@ public class AttendanceServiceImpl implements AttendanceService {
                 attendance.setStatus(status);
                 attendance.setRecorderId(UserContext.getUserId());
                 attendance.setRemark(item.remark());
+                attendance.setLeaveId(sourceLeaveId);
                 attendanceMapper.insert(attendance);
             } else {
                 existing.setStatus(status);
                 existing.setRecorderId(UserContext.getUserId());
                 existing.setRemark(item.remark());
+                // 教师显式点名覆盖后，不再归属原请假申请
+                existing.setLeaveId(sourceLeaveId);
                 attendanceMapper.updateById(existing);
             }
             affected++;
@@ -167,9 +178,13 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Transactional
     public void applyLeave(LeaveRequest leave) {
         for (Attendance attendance : attendanceInRange(leave)) {
-            attendance.setStatus(STATUS_LEAVE);
-            attendance.setRemark("请假审批通过");
-            attendanceMapper.updateById(attendance);
+            // F-4 / BR-5：只把「缺勤」改写为「请假」；已确认的「出勤 / 迟到」保持不变（不回撤现场事实）
+            if (attendance.getStatus() != null && attendance.getStatus() == STATUS_ABSENT) {
+                attendance.setStatus(STATUS_LEAVE);
+                attendance.setRemark(LEAVE_REMARK);
+                attendance.setLeaveId(leave.getId());
+                attendanceMapper.updateById(attendance);
+            }
         }
     }
 
@@ -177,10 +192,17 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Transactional
     public void revertLeave(LeaveRequest leave) {
         for (Attendance attendance : attendanceInRange(leave)) {
-            if (attendance.getStatus() != null && attendance.getStatus() == STATUS_LEAVE) {
-                attendance.setStatus(STATUS_ABSENT);
-                attendance.setRemark("请假未通过");
-                attendanceMapper.updateById(attendance);
+            // F-4：仅回滚由「本申请」审批写入的考勤（leave_id 精确匹配），不误改其他申请或其他状态。
+            // 注：当前状态机下驳回仅作用于「待审批」申请，而待审批申请不会写入考勤，
+            // 因此该分支实际为防御性；保留是为了让 revert 语义可精确归属，避免整段回退造成数据破坏。
+            if (attendance.getStatus() != null && attendance.getStatus() == STATUS_LEAVE
+                    && leave.getId() != null && leave.getId().equals(attendance.getLeaveId())) {
+                // 显式 set 置空：updateById 默认忽略 null 字段，无法清空 leave_id
+                attendanceMapper.update(null, Wrappers.<Attendance>lambdaUpdate()
+                        .eq(Attendance::getId, attendance.getId())
+                        .set(Attendance::getStatus, STATUS_ABSENT)
+                        .set(Attendance::getRemark, LEAVE_ROLLBACK_REMARK)
+                        .set(Attendance::getLeaveId, null));
             }
         }
     }
@@ -195,16 +217,20 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .le(Attendance::getAttendanceDate, end));
     }
 
-    private boolean hasApprovedLeave(Long studentId, Long courseId, LocalDate date) {
+    /** 命中「已审批通过且覆盖该日期与课程」的请假申请 id；无则 null。 */
+    private Long approvedLeaveId(Long studentId, Long courseId, LocalDate date) {
         LocalDateTime startOfDay = date.atStartOfDay();
         LocalDateTime endOfDay = date.atTime(23, 59, 59);
-        return leaveRequestMapper.selectCount(Wrappers.<LeaveRequest>lambdaQuery()
+        List<LeaveRequest> leaves = leaveRequestMapper.selectList(Wrappers.<LeaveRequest>lambdaQuery()
                 .eq(LeaveRequest::getStudentId, studentId)
                 .eq(LeaveRequest::getStatus, 1)
                 .and(wrapper -> wrapper.isNull(LeaveRequest::getCourseId)
                         .or().eq(LeaveRequest::getCourseId, courseId))
                 .le(LeaveRequest::getStartTime, endOfDay)
-                .ge(LeaveRequest::getEndTime, startOfDay)) > 0;
+                .ge(LeaveRequest::getEndTime, startOfDay)
+                .orderByDesc(LeaveRequest::getId)
+                .last("LIMIT 1"));
+        return leaves.isEmpty() ? null : leaves.get(0).getId();
     }
 
     private AttendanceStatsVO emptyStats() {
