@@ -2,6 +2,7 @@ package com.example.student.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.example.student.dto.LoginDTO;
+import com.example.student.dto.PasswordDTO;
 import com.example.student.entity.SysUser;
 import com.example.student.exception.BusinessException;
 import com.example.student.mapper.SysUserMapper;
@@ -53,8 +54,32 @@ public class AuthService {
         if (user.getStatus() == null || user.getStatus() != 1) {
             throw new BusinessException(403, "账号已被禁用，请联系管理员");
         }
+        // 学生 / 教师账号必须已绑定档案，否则无法确定数据范围（Q-1 默认口径）
+        if (UserContext.STUDENT.equals(user.getRole()) && user.getStudentId() == null) {
+            throw new BusinessException(403, "账号未绑定学生档案，请联系管理员");
+        }
         String token = jwtUtil.generateToken(user);
         return LoginVO.of(token, jwtUtil.getExpirationSeconds(), toUserInfo(user));
+    }
+
+    /**
+     * 修改本人密码（FR-AUTH-06）：校验原密码，成功后旧令牌入黑名单。
+     */
+    public void changePassword(PasswordDTO dto, String token) {
+        UserInfoVO current = currentUser();
+        SysUser user = sysUserMapper.selectById(current.id());
+        if (user == null) {
+            throw new BusinessException(401, "未登录");
+        }
+        if (!passwordEncoder.matches(dto.oldPassword(), user.getPassword())) {
+            throw new BusinessException(400, "原密码不正确");
+        }
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setPassword(passwordEncoder.encode(dto.newPassword()));
+        sysUserMapper.updateById(update);
+        // 使旧令牌立即失效，需重新登录
+        logout(token);
     }
 
     public void logout(String token) {
@@ -76,6 +101,7 @@ public class AuthService {
     }
 
     private UserInfoVO toUserInfo(SysUser user) {
-        return new UserInfoVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole());
+        return new UserInfoVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(),
+                JwtUtil.refIdOf(user));
     }
 }

@@ -2,6 +2,7 @@ package com.example.student.security;
 
 import com.example.student.entity.SysUser;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -30,15 +31,31 @@ public class JwtUtil {
 
     public String generateToken(SysUser user) {
         Date now = new Date();
-        return Jwts.builder()
+        JwtBuilder builder = Jwts.builder()
                 .subject(user.getUsername())
                 .claim("uid", user.getId())
                 .claim("role", user.getRole())
                 .claim("realName", user.getRealName())
                 .issuedAt(now)
-                .expiration(new Date(now.getTime() + expirationMillis))
-                .signWith(key)
-                .compact();
+                .expiration(new Date(now.getTime() + expirationMillis));
+        Long refId = refIdOf(user);
+        if (refId != null) {
+            builder.claim("refId", refId);
+        }
+        return builder.signWith(key).compact();
+    }
+
+    /**
+     * 账号绑定的档案 id：教师取 teacherId，学生取 studentId，管理员为空。
+     */
+    public static Long refIdOf(SysUser user) {
+        if (UserContext.TEACHER.equals(user.getRole())) {
+            return user.getTeacherId();
+        }
+        if (UserContext.STUDENT.equals(user.getRole())) {
+            return user.getStudentId();
+        }
+        return null;
     }
 
     public Claims parse(String token) throws JwtException {

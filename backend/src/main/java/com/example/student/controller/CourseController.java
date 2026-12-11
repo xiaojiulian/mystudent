@@ -1,9 +1,12 @@
 package com.example.student.controller;
 
 import com.example.student.dto.CourseDTO;
+import com.example.student.security.RequireRole;
 import com.example.student.security.UserContext;
 import com.example.student.service.CourseService;
+import com.example.student.service.EnrollmentService;
 import com.example.student.vo.CourseVO;
+import com.example.student.vo.EnrollmentVO;
 import com.example.student.vo.OptionVO;
 import com.example.student.vo.PageResult;
 import com.example.student.vo.Result;
@@ -28,9 +31,11 @@ import java.util.List;
 public class CourseController {
 
     private final CourseService courseService;
+    private final EnrollmentService enrollmentService;
 
-    public CourseController(CourseService courseService) {
+    public CourseController(CourseService courseService, EnrollmentService enrollmentService) {
         this.courseService = courseService;
+        this.enrollmentService = enrollmentService;
     }
 
     @Operation(summary = "分页查询课程")
@@ -57,14 +62,16 @@ public class CourseController {
         return Result.ok(courseService.detail(id));
     }
 
-    @Operation(summary = "新增课程")
+    @Operation(summary = "新增课程（仅管理员）")
     @PostMapping
+    @RequireRole(UserContext.ADMIN)
     public Result<CourseVO> create(@Valid @RequestBody CourseDTO dto) {
         return Result.ok(courseService.create(dto));
     }
 
-    @Operation(summary = "修改课程")
+    @Operation(summary = "修改课程（仅管理员）")
     @PutMapping("/{id}")
+    @RequireRole(UserContext.ADMIN)
     public Result<CourseVO> update(@PathVariable Long id, @Valid @RequestBody CourseDTO dto) {
         return Result.ok(courseService.update(id, dto));
     }
@@ -75,5 +82,11 @@ public class CourseController {
         UserContext.requireAdmin();
         courseService.delete(id);
         return Result.ok();
+    }
+
+    @Operation(summary = "课程选课名单（管理员 / 所授教师）")
+    @GetMapping("/{id}/enrollments")
+    public Result<List<EnrollmentVO>> enrollments(@PathVariable Long id) {
+        return Result.ok(enrollmentService.courseEnrollments(id));
     }
 }

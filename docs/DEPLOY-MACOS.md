@@ -84,8 +84,8 @@ docker info | grep -E 'Server Version|Operating System|Architecture'
 │   ├── Dockerfile              # 多阶段构建：Maven 打包 → JRE 运行
 │   ├── .dockerignore
 │   └── src/main/resources/
-│       ├── application.yml     # 全部连接信息走环境变量
-│       └── db/schema.sql       # 启动时自动建表（IF NOT EXISTS，可重复执行）
+│       ├── application.yml     # 全部连接信息走环境变量（口令无默认值，缺失即启动失败）
+│       └── db/schema.sql       # 启动时自动建表 + 旧库幂等升级（IF NOT EXISTS + 条件式 DDL）
 └── frontend/
     ├── Dockerfile              # node 构建 → nginx 托管
     ├── nginx.conf              # SPA history 回退 + /api 反代
@@ -128,10 +128,18 @@ REDIS_PASSWORD=
 
 JWT_SECRET=粘贴上一步 openssl 生成的字符串     # 长度必须 ≥ 32
 INIT_DATA_ENABLED=false                      # 正式环境关闭演示数据
+
+# 演示账号初始口令（仅 INIT_DATA_ENABLED=true 时生效；代码与日志不打印明文）
+INIT_ADMIN_PASSWORD=Admin@12345
+INIT_TEACHER_PASSWORD=Teacher@12345
+INIT_STUDENT_PASSWORD=Student@12345
 ```
 
 > ⚠️ `MYSQL_PASSWORD` 等密码写在 `.env` 里，而 `.env` 已在 `.gitignore` 中，不会被提交。
 > **不要**直接改 `docker-compose.yml` 里的默认值。
+>
+> `MYSQL_PASSWORD` 与 `JWT_SECRET` **没有内置默认值**：缺失时后端启动即失败（NFR-B3），
+> 这是刻意设计，避免静默使用弱口令。
 
 ### 4.2.1 准备数据库
 
@@ -199,14 +207,16 @@ curl -s http://localhost/api/auth/captcha | head -c 120   # 返回验证码 JSON
 2. 用演示账号登录 → 看板指标与四张图表有数据
 3. 打开「学生管理」「成绩管理」分页浏览正常
 
-演示账号（`INIT_DATA_ENABLED=true` 时写入）：
+演示账号（`INIT_DATA_ENABLED=true` 时写入；口令取自 `.env`，代码与日志均不打印明文）：
 
-| 用户名 | 密码 | 角色 |
-| --- | --- | --- |
-| `admin` | `123456` | 管理员，可删除数据 |
-| `teacher01` | `123456` | 教师，不可删除数据 |
+| 用户名 | 口令环境变量 | 默认口令 | 角色 |
+| --- | --- | --- | --- |
+| `admin` | `INIT_ADMIN_PASSWORD` | `Admin@12345` | 管理员，可删除数据、管理账号 |
+| `teacher01` | `INIT_TEACHER_PASSWORD` | `Teacher@12345` | 教师，不可删除数据 |
+| `student01` | `INIT_STUDENT_PASSWORD` | `Student@12345` | 学生，仅本人数据 |
 
-> 正式部署请把 `INIT_DATA_ENABLED` 设为 `false`，并自行创建管理员账号：先临时保持 `true` 完成首次启动，用 `admin / 123456` 登录后立即改密，再把该变量改为 `false` 并 `docker compose up -d` 重启后端。
+> 正式部署请把 `INIT_DATA_ENABLED` 设为 `false`，并在首次初始化前就把三个口令环境变量改成强口令。
+> 若已用默认口令初始化过，请用 `admin` 登录后在「账号管理」中重置，或直接改库后再上线。
 
 ---
 
@@ -232,7 +242,21 @@ docker compose up -d --build backend frontend   # 只重建改动过的服务
 docker image prune -f                            # 清理旧镜像层
 ```
 
-数据库结构变更：`db/schema.sql` 只包含 `CREATE TABLE IF NOT EXISTS`，加字段请自行写 `ALTER TABLE` 脚本在升级前执行（或在后续版本引入 Flyway）。
+数据库结构变更：`db/schema.sql` 既是新建库的完整脚本（`CREATE TABLE IF NOT EXISTS`），
+也是旧库的**幂等升级脚本**——脚本末尾用 `information_schema` 判断后动态执行 `ALTER TABLE`，
+补齐新增字段（`course.capacity/enroll_start/enroll_end/open_grades`、`sys_user.teacher_id/student_id`、
+`score.updated_by/updated_by_name`）、新增表与「生效记录唯一」索引（生成列 + 唯一索引）。
+
+```bash
+# 旧库升级：重启后端即可（spring.sql.init.mode=always 会重跑 schema.sql，重复执行不报错）
+docker compose up -d --build backend
+
+# 手工核对升级结果（在宿主机执行）
+mysql -h 127.0.0.1 -P 3307 -u root -p --ssl mystudent -e "SHOW TABLES; SHOW COLUMNS FROM course;"
+```
+
+> 若旧库中存在**重复的学号 / 班级编号 / 工号 / 课程编号**（历史脏数据），
+> 新增生效唯一索引时会失败；请先去重再升级。脚本对已存在的列 / 索引不再重复创建，可反复执行。
 
 ### 5.3 数据备份与恢复
 
@@ -343,10 +367,16 @@ docker inspect --format '{{.State.Health.Status}}' sms-backend
 - [ ] `docker compose ps` 中 backend / frontend 为 Up，backend 为 `healthy`
 - [ ] `curl -I http://localhost/` 返回 200
 - [ ] 登录页验证码图片正常显示
-- [ ] 用 `admin / 123456` 能登录并跳转看板
+- [ ] 用演示管理员账号能登录并跳转看板（口令取自 `.env` 的 `INIT_ADMIN_PASSWORD`，默认 `Admin@12345`）
+- [ ] 用演示学生账号（`student01`，口令取自 `INIT_STUDENT_PASSWORD`）能登录，且看不到学生/账号管理菜单
 - [ ] 看板 7 个指标卡有数值，四张 ECharts 图正常渲染
 - [ ] 学生 / 教师 / 班级 / 课程 / 成绩五个页面分页、搜索、弹窗表单可用
 - [ ] 成绩页点击学生姓名可打开成绩单抽屉，平均分与已获学分正确
 - [ ] 用 `teacher01` 登录看不到删除按钮（权限校验生效）
+- [ ] 直接调 `GET /api/students`（学生令牌）返回 `code=403`，`GET /api/enrollments/available`（学生令牌）返回可选课程
 - [ ] `docker exec sms-backend` 内非 root 用户（`id` 显示 uid=10001）
 - [ ] 执行一次备份命令，`.sql` 文件非空
+- [ ] 后端容器日志中**不含任何明文口令**
+
+> 说明：选课 / 考勤 / 请假 / 公告 / 账号 / 导入导出等**服务端接口已就绪**，
+> 但对应前端页面尚未交付（属前端域），这些能力的验收请以 HTTP 接口为准（见 README「接口一览」）。

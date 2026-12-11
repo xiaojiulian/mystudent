@@ -6,11 +6,11 @@ spring:
     name: student-management
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 直连独立的 MySQL 8 实例（不由本工程启动），默认对应宿主机上的
-    # host.docker.internal:3307/mystudent（root/123456，TLS）。宿主机进程直跑时可覆盖为 localhost。
+    # 连接独立的 MySQL 8 实例（不由本工程启动）；连接信息经环境变量注入，不设默认口令。
     url: ${MYSQL_URL:jdbc:mysql://host.docker.internal:3307/mystudent?sslMode=REQUIRED&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8&rewriteBatchedStatements=true}
     username: ${MYSQL_USERNAME:root}
-    password: ${MYSQL_PASSWORD:123456}
+    # 必须由部署环境提供（.env / 环境变量），缺失时启动失败，避免静默使用弱口令
+    password: ${MYSQL_PASSWORD}
     hikari:
       # 数据库在容器外部，启动时可能尚未就绪，给连接池 60 秒的建连宽限
       initialization-fail-timeout: 60000
@@ -19,7 +19,7 @@ spring:
       minimum-idle: 2
   data:
     redis:
-      # 直连独立的 Redis 实例（容器外部），默认 host.docker.internal:6379，无密码
+      # 直连独立的 Redis 实例（容器外部），默认 host.docker.internal:6379
       host: ${REDIS_HOST:host.docker.internal}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
@@ -30,9 +30,14 @@ spring:
           max-active: 16
           max-idle: 8
           min-idle: 2
+  servlet:
+    multipart:
+      # 导入文件上限 5MB（FR-API / 设计 §11.1）
+      max-file-size: 5MB
+      max-request-size: 6MB
   sql:
     init:
-      # 库需已存在（CREATE DATABASE 见 docs/DEPLOY-MACOS.md），这里只建表
+      # 库需已存在（CREATE DATABASE 见 docs/DEPLOY-MACOS.md），这里只建表 / 条件式升级
       mode: always
       schema-locations: classpath:db/schema.sql
   jackson:
@@ -63,7 +68,8 @@ springdoc:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:student-management-system-jwt-secret-key-please-change-in-production-2024}
+    # 必须由部署环境提供（至少 32 字符），缺失时启动失败
+    secret: ${JWT_SECRET}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:120}
   captcha:
     expire-seconds: 300
@@ -71,6 +77,11 @@ app:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   init-data:
     enabled: ${INIT_DATA_ENABLED:true}
+    # 演示账号初始口令：可经环境变量覆盖；代码与日志均不打印明文。
+    # 生产环境必须通过 INIT_*_PASSWORD 覆盖后再初始化。
+    admin-password: ${INIT_ADMIN_PASSWORD:Admin@12345}
+    teacher-password: ${INIT_TEACHER_PASSWORD:Teacher@12345}
+    student-password: ${INIT_STUDENT_PASSWORD:Student@12345}
 
 logging:
   level:

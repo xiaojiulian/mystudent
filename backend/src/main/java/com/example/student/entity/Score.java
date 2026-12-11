@@ -29,6 +29,11 @@ public class Score {
 
     private String remark;
 
+    /** 最近修改人（sys_user.id） */
+    private Long updatedBy;
+
+    private String updatedByName;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 
@@ -84,6 +89,22 @@ public class Score {
 
     public void setRemark(String remark) {
         this.remark = remark;
+    }
+
+    public Long getUpdatedBy() {
+        return updatedBy;
+    }
+
+    public void setUpdatedBy(Long updatedBy) {
+        this.updatedBy = updatedBy;
+    }
+
+    public String getUpdatedByName() {
+        return updatedByName;
+    }
+
+    public void setUpdatedByName(String updatedByName) {
+        this.updatedByName = updatedByName;
     }
 
     public LocalDateTime getCreatedAt() {

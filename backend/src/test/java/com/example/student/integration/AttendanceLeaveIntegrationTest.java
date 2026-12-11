@@ -1,0 +1,135 @@
+package com.example.student.integration;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/**
+ * 考勤 / 请假联动集成测试（AC-B7 / BR-5，F-4 回归）：
+ * - 审批通过只把「缺勤」改写为「请假」，不回撤已确认的「出勤」；
+ * - 驳回不会误伤由其它已通过请假写入的「请假」记录（leave_id 精确回滚）。
+ */
+class AttendanceLeaveIntegrationTest extends AbstractApiTest {
+
+    private LocalDate today;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        seedBase();
+        today = LocalDate.now();
+    }
+
+    /** 点名并返回受影响条数（data）；响应 code 必须为 0。 */
+    private int take(Long student, int status) throws Exception {
+        ResponseEntity<String> response = postJson("/api/attendance/take", teacherToken,
+                Map.of("courseId", courseId,
+                        "attendanceDate", today.toString(),
+                        "records", List.of(Map.of("studentId", student, "status", status))));
+        assertEquals(0, code(response), "点名应成功: " + response.getBody());
+        return data(response).asInt();
+    }
+
+    private int attendanceStatus(Long student) throws Exception {
+        JsonNode page = data(exchange("/api/attendance?courseId=" + courseId + "&studentId=" + student,
+                HttpMethod.GET, teacherToken));
+        JsonNode records = page.get("records");
+        return records.isEmpty() ? -1 : records.get(0).get("status").asInt();
+    }
+
+    /** 考勤记录的来源请假申请 id（leave_id），无则 null。 */
+    private Long attendanceLeaveId(Long student) {
+        return jdbcTemplate.queryForObject(
+                "SELECT leave_id FROM attendance WHERE student_id = ? AND course_id = ? AND attendance_date = ?",
+                Long.class, student, courseId, java.sql.Date.valueOf(today));
+    }
+
+    private long submitLeave(String token, String reason) throws Exception {
+        ResponseEntity<String> created = postJson("/api/leaves", token,
+                Map.of("courseId", courseId,
+                        "startTime", today.atStartOfDay().toString(),
+                        "endTime", today.atTime(23, 59, 59).toString(),
+                        "reason", reason));
+        assertEquals(0, code(created), "请假提交应成功: " + created.getBody());
+        return data(created).get("id").asLong();
+    }
+
+    @Test
+    void approvalDoesNotOverwriteConfirmedAttendance() throws Exception {
+        // 先点名「出勤」
+        assertEquals(1, take(studentId, 1));
+        assertEquals(1, attendanceStatus(studentId));
+
+        // 再提交并审批通过覆盖当日的请假
+        long leaveId = submitLeave(studentToken, "病假");
+        assertEquals(0, code(exchange("/api/leaves/" + leaveId + "/approve?remark=同意", HttpMethod.POST, teacherToken)));
+
+        // F-4：已确认的出勤不得被改写为请假，也不应归属该请假申请
+        assertEquals(1, attendanceStatus(studentId), "审批通过不应回撤已确认的出勤");
+        assertEquals(null, attendanceLeaveId(studentId), "未改写的出勤不应记录请假来源");
+    }
+
+    @Test
+    void approvalConvertsAbsentToLeave() throws Exception {
+        assertEquals(1, take(student2Id, 4));
+        assertEquals(4, attendanceStatus(student2Id));
+
+        long leaveId = submitLeave(student2Token, "事假");
+        assertEquals(0, code(exchange("/api/leaves/" + leaveId + "/approve?remark=同意", HttpMethod.POST, teacherToken)));
+
+        // BR-5 主路径：缺勤 → 请假，并记录来源申请（供精确回滚）
+        assertEquals(3, attendanceStatus(student2Id));
+        assertEquals(leaveId, attendanceLeaveId(student2Id));
+    }
+
+    @Test
+    void rejectionDoesNotClobberOtherApprovedLeave() throws Exception {
+        // 申请 A：缺勤 → 审批通过 → 请假
+        assertEquals(1, take(student2Id, 4));
+        long approvedId = submitLeave(student2Token, "事假 A");
+        assertEquals(0, code(exchange("/api/leaves/" + approvedId + "/approve", HttpMethod.POST, teacherToken)));
+        assertEquals(3, attendanceStatus(student2Id));
+
+        // 申请 B：同日待审批 → 驳回（revertLeave 只会回滚属于 B 的记录，此处没有任何记录属于 B）
+        long pendingId = submitLeave(student2Token, "事假 B");
+        assertEquals(0, code(exchange("/api/leaves/" + pendingId + "/reject?remark=不予批准", HttpMethod.POST, teacherToken)));
+
+        // F-4：A 写入的「请假」记录不得被 B 的驳回误改为缺勤
+        assertEquals(3, attendanceStatus(student2Id), "驳回 B 不应误伤 A 的已通过请假记录");
+        assertEquals(approvedId, attendanceLeaveId(student2Id), "归属仍应指向 A");
+    }
+
+    @Test
+    void leaveApprovalIsRecordedAndStatsStayConsistent() throws Exception {
+        assertEquals(1, take(studentId, 4));
+        long leaveId = submitLeave(studentToken, "病假");
+        assertEquals(0, code(exchange("/api/leaves/" + leaveId + "/approve", HttpMethod.POST, teacherToken)));
+
+        JsonNode stats = data(exchange("/api/attendance/stats?courseId=" + courseId + "&studentId=" + studentId,
+                HttpMethod.GET, teacherToken));
+        assertEquals(1, stats.get("leaveCount").asLong());
+        assertEquals(0, stats.get("absent").asLong());
+        assertEquals(1, stats.get("total").asLong());
+        // 请假计入应到，不计出勤：出勤率 = 0
+        assertEquals(0.0, stats.get("rate").asDouble(), 0.001);
+    }
+
+    @Test
+    void malformedLeaveBodyIsRejectedWithoutAdjustingAttendance() throws Exception {
+        assertEquals(1, take(studentId, 1));
+        // end < start → 400，考勤不受影响
+        assertEquals(400, code(postJson("/api/leaves", studentToken,
+                Map.of("startTime", LocalDateTime.now().toString(),
+                        "endTime", LocalDateTime.now().minusDays(1).toString(),
+                        "reason", "时间倒置"))));
+        assertEquals(1, attendanceStatus(studentId));
+    }
+}

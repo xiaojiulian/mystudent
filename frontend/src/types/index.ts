@@ -15,7 +15,10 @@ export interface UserInfo {
   id: number
   username: string
   realName: string
+  /** ADMIN / TEACHER / STUDENT */
   role: string
+  /** 角色绑定主体 id（教师/学生档案 id），IF-1；当前后端未返回时为空。 */
+  refId?: number | null
 }
 
 export interface LoginPayload {

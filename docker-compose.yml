@@ -28,6 +28,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET（至少 32 个字符）}
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-120}
       INIT_DATA_ENABLED: ${INIT_DATA_ENABLED:-true}
+      INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-Admin@12345}
+      INIT_TEACHER_PASSWORD: ${INIT_TEACHER_PASSWORD:-Teacher@12345}
+      INIT_STUDENT_PASSWORD: ${INIT_STUDENT_PASSWORD:-Student@12345}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
     # Linux 上需显式映射宿主机网关；Docker Desktop（macOS）自带 host.docker.internal
     extra_hosts:

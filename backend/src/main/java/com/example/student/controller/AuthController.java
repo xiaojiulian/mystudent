@@ -1,6 +1,7 @@
 package com.example.student.controller;
 
 import com.example.student.dto.LoginDTO;
+import com.example.student.dto.PasswordDTO;
 import com.example.student.security.AuthInterceptor;
 import com.example.student.service.AuthService;
 import com.example.student.vo.CaptchaVO;
@@ -13,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -51,5 +53,12 @@ public class AuthController {
     @GetMapping("/me")
     public Result<UserInfoVO> me() {
         return Result.ok(authService.currentUser());
+    }
+
+    @Operation(summary = "修改本人密码")
+    @PutMapping("/password")
+    public Result<Void> changePassword(@Valid @RequestBody PasswordDTO dto, HttpServletRequest request) {
+        authService.changePassword(dto, AuthInterceptor.resolveToken(request));
+        return Result.ok();
     }
 }

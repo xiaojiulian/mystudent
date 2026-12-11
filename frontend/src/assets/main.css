@@ -1,8 +1,13 @@
 :root {
   --sms-primary: #2f6fed;
+  /* 深一档的主色：用于小字号/按钮文本，保证对白底对比度 ≥4.5:1（FR-A11Y-08）。 */
+  --sms-primary-strong: #1b4bb8;
   --sms-bg: #f4f6fa;
   --sms-text: #1f2937;
-  --sms-muted: #6b7280;
+  --sms-muted: #5b6474;
+  --sms-border: #dcdfe6;
+  --sms-focus: #1b4bb8;
+  --sms-radius: 10px;
 }
 
 * {
@@ -23,16 +28,45 @@ body {
   color: var(--sms-text);
   background: var(--sms-bg);
   font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 可见焦点：键盘用户必须能看到焦点位置（FR-A11Y-07）；不得全局 outline:none。 */
+:focus-visible {
+  outline: 2px solid var(--sms-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 「跳到主内容」链接：默认移出视口，聚焦时出现在左上角（FR-A11Y-01）。 */
+.skip-link {
+  position: fixed;
+  top: -48px;
+  left: 12px;
+  z-index: 3000;
+  padding: 8px 14px;
+  background: #fff;
+  color: var(--sms-primary-strong);
+  border: 2px solid var(--sms-primary);
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
 }
 
 .page-card {
   background: #fff;
-  border-radius: 10px;
+  border-radius: var(--sms-radius);
   padding: 18px 20px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
+/* 检索/工具栏：允许换行，任何断点都不横向溢出（FR-RSP-06）。 */
 .page-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -42,29 +76,48 @@ body {
 }
 
 .page-toolbar .spacer {
-  flex: 1;
+  flex: 1 1 auto;
+}
+
+.page-toolbar .toolbar-field {
+  width: clamp(160px, 22vw, 240px);
+}
+
+.page-toolbar .toolbar-field-sm {
+  width: clamp(130px, 18vw, 170px);
+}
+
+/* 页面标题区：每页唯一 h1，层级由 h1 -> h2/h3 递进（FR-A11Y-02 / FR-IX-10）。 */
+.page-header {
+  margin-bottom: 16px;
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   margin: 0 0 4px;
+  line-height: 1.35;
 }
 
 .page-subtitle {
   color: var(--sms-muted);
   font-size: 13px;
-  margin: 0 0 16px;
+  margin: 0;
 }
 
 .pagination-bar {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+  overflow-x: auto;
 }
 
 .text-muted {
   color: var(--sms-muted);
+}
+
+.mono {
+  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
 .stat-value {
@@ -73,7 +126,55 @@ body {
   line-height: 1.2;
 }
 
+/* 表格容器：允许二维滚动，不隐藏列（FR-RSP-04 / FR-A11Y-15）。 */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .chart-box {
   width: 100%;
   height: 320px;
+  min-height: 240px;
+}
+
+/* 长文本单行省略（配合 tooltip 使用，FR-FMT-05）。 */
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- 断点（D-9 / FR-RSP-01）----
+ * xl ≥1600；lg 1200–1599；md 1024–1199；sm 768–1023；xs <768。
+ * 完整功能最低 1024×768；更窄视口以「可浏览」为目标。
+ */
+@media (max-width: 1199px) {
+  .page-card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .page-title {
+    font-size: 18px;
+  }
+
+  .page-toolbar .toolbar-field,
+  .page-toolbar .toolbar-field-sm {
+    width: 100%;
+    max-width: 320px;
+  }
+}
+
+/* 尊重系统「减少动态效果」设置（FR-A11Y-13）。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

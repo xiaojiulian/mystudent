@@ -1,0 +1,26 @@
+# 集成测试：H2 内存库（MySQL 兼容模式）+ 内存版 Redis 替身，无需外部 MySQL / Redis。
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:mystudent;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1;NON_KEYWORDS=VALUE
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/h2-schema.sql
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+app:
+  jwt:
+    secret: integration-test-secret-key-with-at-least-32-bytes
+    expiration-minutes: 60
+  captcha:
+    expire-seconds: 300
+  cors:
+    allowed-origins: http://localhost:5173
+  init-data:
+    enabled: false

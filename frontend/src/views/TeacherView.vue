@@ -1,27 +1,20 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { createTeacher, deleteTeacher, pageTeachers, updateTeacher } from '@/api/teacher'
 import { useUserStore } from '@/store/user'
-import type { Teacher, TeacherForm } from '@/types'
+import { useListPage } from '@/composables/useListPage'
+import { confirmAction } from '@/composables/useConfirm'
+import { GENDER, dictItem } from '@/utils/constants'
+import { errorMessage } from '@/utils/format'
+import { focusFirstInvalidField } from '@/utils/a11y'
+import PageHeader from '@/components/PageHeader.vue'
+import FormDialog from '@/components/FormDialog.vue'
+import TableEmpty from '@/components/TableEmpty.vue'
+import AsyncBlock from '@/components/AsyncBlock.vue'
+import type { Teacher, TeacherForm, TeacherQuery } from '@/types'
 
 const userStore = useUserStore()
-
-const loading = ref(false)
-const list = ref<Teacher[]>([])
-const total = ref(0)
-
-const query = reactive({
-  page: 1,
-  size: 10,
-  keyword: '',
-  department: ''
-})
-
-const dialogVisible = ref(false)
-const saving = ref(false)
-const editingId = ref<number | null>(null)
-const formRef = ref<FormInstance>()
 
 const emptyForm = (): TeacherForm => ({
   teacherNo: '',
@@ -33,7 +26,27 @@ const emptyForm = (): TeacherForm => ({
   email: ''
 })
 
+const { query, list, total, loading, error, load, search, reset, changePage, changeSize, afterRemove } =
+  useListPage<Teacher, TeacherQuery>({
+    createQuery: () => ({ page: 1, size: 10, keyword: '', department: '' }),
+    fetcher: (q) =>
+      pageTeachers({
+        page: q.page,
+        size: q.size,
+        keyword: q.keyword || undefined,
+        department: q.department || undefined
+      })
+  })
+
+const dialogVisible = ref(false)
+const saving = ref(false)
+const editingId = ref<number | null>(null)
+const formRef = ref<FormInstance>()
 const form = reactive<TeacherForm>(emptyForm())
+let snapshot = JSON.stringify(form)
+
+const dirty = computed(() => JSON.stringify(form) !== snapshot)
+const hasFilter = computed(() => Boolean(query.keyword) || Boolean(query.department))
 
 const rules: FormRules = {
   teacherNo: [{ required: true, message: '请输入工号', trigger: 'blur' }],
@@ -44,38 +57,11 @@ const rules: FormRules = {
 
 const titleOptions = ['教授', '副教授', '讲师', '助教']
 
-async function loadList(): Promise<void> {
-  loading.value = true
-  try {
-    const result = await pageTeachers({
-      page: query.page,
-      size: query.size,
-      keyword: query.keyword || undefined,
-      department: query.department || undefined
-    })
-    list.value = result.records
-    total.value = result.total
-  } finally {
-    loading.value = false
-  }
-}
-
-function handleSearch(): void {
-  query.page = 1
-  loadList()
-}
-
-function handleReset(): void {
-  query.keyword = ''
-  query.department = ''
-  query.page = 1
-  loadList()
-}
-
 function openCreate(): void {
   editingId.value = null
   Object.assign(form, emptyForm())
   formRef.value?.clearValidate()
+  snapshot = JSON.stringify(form)
   dialogVisible.value = true
 }
 
@@ -91,18 +77,22 @@ function openEdit(row: Teacher): void {
     email: row.email ?? ''
   })
   formRef.value?.clearValidate()
+  snapshot = JSON.stringify(form)
   dialogVisible.value = true
 }
 
 async function handleSubmit(): Promise<void> {
-  if (!formRef.value) {
+  if (!formRef.value || saving.value) {
     return
   }
+  // 同步加锁：双击 / 回车连发时第二次进入即被拦截，避免重复提交（FR-IX-05 / AC-3）。
+  saving.value = true
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) {
+    saving.value = false
+    focusFirstInvalidField('.el-overlay-dialog')
     return
   }
-  saving.value = true
   try {
     if (editingId.value) {
       await updateTeacher(editingId.value, { ...form })
@@ -112,68 +102,112 @@ async function handleSubmit(): Promise<void> {
       ElMessage.success('新增成功')
     }
     dialogVisible.value = false
-    await loadList()
+    await load()
+  } catch {
+    // 服务端原因已提示，保留弹窗
   } finally {
     saving.value = false
   }
 }
 
 async function handleDelete(row: Teacher): Promise<void> {
-  await ElMessageBox.confirm(`确认删除教师「${row.name}」？`, '删除确认', { type: 'warning' })
-  await deleteTeacher(row.id)
-  ElMessage.success('删除成功')
-  if (list.value.length === 1 && query.page > 1) {
-    query.page -= 1
+  const ok = await confirmAction(
+    `确认删除教师「${row.name}」？该教师仍有关联课程时无法删除，需先调整课程。`,
+    { title: '删除教师', confirmText: '删除' }
+  )
+  if (!ok) {
+    return
   }
-  await loadList()
+  try {
+    await deleteTeacher(row.id)
+    ElMessage.success('删除成功')
+    await afterRemove()
+  } catch (err) {
+    ElMessage.error(errorMessage(err, '删除失败'))
+  }
 }
 
-onMounted(loadList)
+onMounted(load)
 </script>
 
 <template>
   <div class="page-card">
-    <div class="page-toolbar">
+    <PageHeader title="教师管理" description="维护教师档案、职称与所属院系。">
+      <template #actions>
+        <el-button v-if="userStore.isAdmin" type="primary" :icon="'Plus'" @click="openCreate">
+          新增教师
+        </el-button>
+      </template>
+    </PageHeader>
+
+    <div class="page-toolbar" role="search">
       <el-input
         v-model="query.keyword"
+        class="toolbar-field"
         placeholder="按姓名 / 工号搜索"
         clearable
-        style="width: 220px"
+        aria-label="按姓名或工号搜索"
         :prefix-icon="'Search'"
-        @keyup.enter="handleSearch"
-        @clear="handleSearch"
+        @keyup.enter="search"
+        @clear="search"
       />
       <el-input
         v-model="query.department"
+        class="toolbar-field-sm"
         placeholder="按院系筛选"
         clearable
-        style="width: 180px"
-        @keyup.enter="handleSearch"
-        @clear="handleSearch"
+        aria-label="按院系筛选"
+        @keyup.enter="search"
+        @clear="search"
       />
-      <el-button type="primary" :icon="'Search'" @click="handleSearch">查询</el-button>
-      <el-button :icon="'Refresh'" @click="handleReset">重置</el-button>
-      <div class="spacer"></div>
-      <el-button type="primary" :icon="'Plus'" @click="openCreate">新增教师</el-button>
+      <el-button type="primary" :icon="'Search'" @click="search">查询</el-button>
+      <el-button :icon="'Refresh'" @click="reset">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="teacherNo" label="工号" width="120" />
-      <el-table-column prop="name" label="姓名" width="100" />
-      <el-table-column label="性别" width="70" align="center">
-        <template #default="{ row }">{{ row.gender === 1 ? '男' : '女' }}</template>
-      </el-table-column>
-      <el-table-column prop="title" label="职称" width="100" />
-      <el-table-column prop="department" label="院系" min-width="130" />
-      <el-table-column prop="phone" label="手机号" width="130" />
-      <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
-      <el-table-column label="操作" width="150" fixed="right" align="center">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="userStore.isAdmin" link type="danger" @click="handleDelete(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <AsyncBlock :error="error" @retry="load">
+      <section class="table-scroll" role="region" aria-label="教师列表">
+        <el-table v-loading="loading" :data="list" border stripe>
+          <el-table-column prop="teacherNo" label="工号" width="130">
+            <template #default="{ row }">
+              <span class="mono">{{ row.teacherNo }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="name" label="姓名" width="110" />
+          <el-table-column label="性别" width="80" align="center">
+            <template #default="{ row }">{{ dictItem(GENDER, row.gender)?.label ?? '—' }}</template>
+          </el-table-column>
+          <el-table-column prop="title" label="职称" width="100" />
+          <el-table-column prop="department" label="院系" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="phone" label="手机号" width="130" />
+          <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
+          <el-table-column label="操作" width="160" fixed="right" align="center">
+            <template #default="{ row }">
+              <el-button v-if="userStore.isAdmin" link type="primary" :aria-label="`编辑 ${row.name}`" @click="openEdit(row)">编辑</el-button>
+              <el-button
+                v-if="userStore.isAdmin"
+                link
+                type="danger"
+                :aria-label="`删除 ${row.name}`"
+                @click="handleDelete(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+          <template #empty>
+            <TableEmpty
+              :loading="loading"
+              :filtered="hasFilter"
+              empty-text="暂无教师数据"
+              filtered-text="没有符合条件的教师"
+              :create-text="userStore.isAdmin ? '新增教师' : undefined"
+              @clear="reset"
+              @create="openCreate"
+            />
+          </template>
+        </el-table>
+      </section>
+    </AsyncBlock>
 
     <div class="pagination-bar">
       <el-pagination
@@ -183,30 +217,33 @@ onMounted(loadList)
         :page-sizes="[10, 20, 50]"
         layout="total, sizes, prev, pager, next, jumper"
         background
-        @current-change="loadList"
-        @size-change="handleSearch"
+        aria-label="教师列表分页"
+        @current-change="changePage"
+        @size-change="changeSize"
       />
     </div>
 
-    <el-dialog
+    <FormDialog
       v-model="dialogVisible"
       :title="editingId ? '编辑教师' : '新增教师'"
-      width="600px"
-      destroy-on-close
+      :design-width="600"
+      :dirty="dirty"
+      :saving="saving"
+      @confirm="handleSubmit"
     >
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
+      <el-form ref="formRef" v-form-a11y :model="form" :rules="rules" label-width="80px">
         <el-row :gutter="16">
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="工号" prop="teacherNo">
               <el-input v-model="form.teacherNo" placeholder="如 T2024001" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="姓名" prop="name">
               <el-input v-model="form.name" placeholder="请输入姓名" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="性别">
               <el-radio-group v-model="form.gender">
                 <el-radio :value="1">男</el-radio>
@@ -214,19 +251,19 @@ onMounted(loadList)
               </el-radio-group>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="职称">
               <el-select v-model="form.title" placeholder="请选择职称" clearable allow-create style="width: 100%">
                 <el-option v-for="item in titleOptions" :key="item" :label="item" :value="item" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="院系">
               <el-input v-model="form.department" placeholder="如 计算机学院" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="手机号" prop="phone">
               <el-input v-model="form.phone" placeholder="11 位手机号" />
             </el-form-item>
@@ -238,10 +275,6 @@ onMounted(loadList)
           </el-col>
         </el-row>
       </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">保存</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
   </div>
 </template>
