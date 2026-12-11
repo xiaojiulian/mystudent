@@ -51,71 +51,60 @@ const courseType = createBlock<ChartItem[]>(getCourseTypeDistribution, [])
 const refreshing = ref(false)
 
 /**
- * 统计范围说明（P1-1 / AC-1 / AC-5）。
+ * 统计范围说明（FR-DASH-02 / AC-1 / AC-5）。
  *
- * 事实：后端 `DashboardService.overview()` 及各分布端点当前均为**全校口径**
- * （`selectCount(null)`，无角色/refId 过滤），尚未按角色收敛。
- * 因此**不得**对学生/教师断言「本人 / 所授课程」——那与返回的数据不符，
- * 会误导用户并造成越权数据范围的口径错误。此处统一如实标注为全校口径，
- * 待后端支持按角色范围统计后再改为角色化文案（FR-DASH-01/02 的按角色指标列入未实现项）。
+ * 后端 `DashboardService.overview()` 已按角色返回不同范围与字段集合，并带 `scope` 标识
+ * （SCHOOL / TEACHER / STUDENT）。前端据此如实标注，不硬编码「全校」。
  */
-const scopeText = '统计范围：全校（当前后端统一为全校口径，按角色的范围统计待后端支持）'
+const SCOPE_LABEL: Record<string, string> = {
+  SCHOOL: '全校',
+  TEACHER: '所授课程与班主任班级',
+  STUDENT: '本人'
+}
+
+const scopeText = computed(() => {
+  const fallback = userStore.isAdmin ? 'SCHOOL' : userStore.isTeacher ? 'TEACHER' : 'STUDENT'
+  const scope = overview.state.data?.scope || fallback
+  return `统计范围：${SCOPE_LABEL[scope] ?? SCOPE_LABEL.SCHOOL}`
+})
 
 const roleText = computed(() => roleLabel(userStore.role))
 
 const statCards = computed(() => {
   const data = overview.state.data
-  return [
-    {
-      label: '学生总数',
-      value: data ? formatCount(data.studentCount) : null,
-      hint: '未停用的学生数量（当前含毕业）',
-      icon: 'User',
-      color: '#2f6fed'
-    },
-    {
-      label: '教师总数',
-      value: data ? formatCount(data.teacherCount) : null,
-      hint: '在职教师数量',
-      icon: 'Avatar',
-      color: '#12b886'
-    },
-    {
-      label: '班级总数',
-      value: data ? formatCount(data.clazzCount) : null,
-      hint: '未停用的班级数量',
-      icon: 'School',
-      color: '#f59f00'
-    },
-    {
-      label: '课程总数',
+  const cards: { label: string; value: string | null; hint: string; icon: string; color: string }[] = []
+
+  if (userStore.isAdmin) {
+    cards.push(
+      { label: '学生总数', value: data ? formatCount(data.studentCount) : null, hint: '未停用的学生数量', icon: 'User', color: '#2f6fed' },
+      { label: '教师总数', value: data ? formatCount(data.teacherCount) : null, hint: '教师数量', icon: 'Avatar', color: '#12b886' },
+      { label: '班级总数', value: data ? formatCount(data.clazzCount) : null, hint: '未停用的班级数量', icon: 'School', color: '#f59f00' },
+      { label: '课程总数', value: data ? formatCount(data.courseCount) : null, hint: '未停用的课程数量', icon: 'Reading', color: '#7048e8' }
+    )
+  } else if (userStore.isTeacher) {
+    cards.push(
+      { label: '我的学生', value: data ? formatCount(data.studentCount) : null, hint: '本人班主任班级的未停用学生数', icon: 'User', color: '#2f6fed' },
+      { label: '我的课程', value: data ? formatCount(data.courseCount) : null, hint: '本人所授课程数', icon: 'Reading', color: '#7048e8' },
+      { label: '我的班级', value: data ? formatCount(data.clazzCount) : null, hint: '本人担任班主任的班级数', icon: 'School', color: '#f59f00' }
+    )
+  } else {
+    cards.push({
+      label: '已选课程',
       value: data ? formatCount(data.courseCount) : null,
-      hint: '未停用的课程数量',
-      icon: 'Reading',
+      hint: '本人已选且未退的课程数',
+      icon: 'Tickets',
       color: '#7048e8'
-    },
-    {
-      label: '成绩记录',
-      value: data ? formatCount(data.scoreCount) : null,
-      hint: '已录入的成绩条数',
-      icon: 'Medal',
-      color: '#e8590c'
-    },
-    {
-      label: '平均分',
-      value: data ? formatAverage(data.averageScore) : null,
-      hint: '全部成绩的平均分（保留 2 位小数）',
-      icon: 'TrendCharts',
-      color: '#0b7285'
-    },
-    {
-      label: '及格率',
-      value: data ? formatRate(data.passRate) : null,
-      hint: '成绩 ≥60 记录占比',
-      icon: 'PieChart',
-      color: '#c2255c'
-    }
-  ]
+    })
+  }
+
+  cards.push(
+    { label: '成绩记录', value: data ? formatCount(data.scoreCount) : null, hint: '范围内已录入的成绩条数', icon: 'Medal', color: '#e8590c' },
+    { label: '平均分', value: data ? formatAverage(data.averageScore) : null, hint: '范围内成绩的平均分（保留 2 位小数）', icon: 'TrendCharts', color: '#0b7285' },
+    { label: '及格率', value: data ? formatRate(data.passRate) : null, hint: '成绩 ≥60 记录占比', icon: 'PieChart', color: '#c2255c' },
+    { label: '今日出勤率', value: data ? formatRate(data.todayAttendanceRate) : null, hint: '今日出勤率（D-1 口径）；无考勤记录显示「—」', icon: 'Calendar', color: '#12b886' }
+  )
+
+  return cards
 })
 
 const palette = ['#2f6fed', '#12b886', '#f59f00', '#7048e8', '#e8590c', '#0b7285', '#c2255c']
@@ -222,7 +211,7 @@ onMounted(refreshAll)
     <!-- 指标卡区块：独立加载/独立失败 -->
     <AsyncBlock :error="overview.state.error" @retry="overview.run">
       <div v-if="overview.state.loading" class="stat-grid" role="status" aria-live="polite">
-        <div v-for="n in 7" :key="n" class="page-card stat-skeleton">
+        <div v-for="n in 8" :key="n" class="page-card stat-skeleton">
           <el-skeleton :rows="2" animated />
         </div>
         <span class="visually-hidden">指标加载中</span>

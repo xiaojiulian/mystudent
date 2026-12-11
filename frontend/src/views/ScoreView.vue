@@ -1,23 +1,36 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { createScore, deleteScore, pageScores, scoreTerms, scoresByStudent, updateScore } from '@/api/score'
+import {
+  createScore,
+  deleteScore,
+  downloadScoreTemplate,
+  importScores,
+  pageScores,
+  scoreLogs,
+  scoreTerms,
+  scoresByStudent,
+  updateScore
+} from '@/api/score'
 import { studentOptions } from '@/api/student'
 import { courseOptions } from '@/api/course'
 import { classOptions } from '@/api/clazz'
 import { useUserStore } from '@/store/user'
 import { useListPage } from '@/composables/useListPage'
 import { confirmAction } from '@/composables/useConfirm'
-import { formatAverage, formatScore, errorMessage, DASH } from '@/utils/format'
+import { formatAverage, formatDateTime, formatScore, errorMessage, DASH } from '@/utils/format'
 import { focusFirstInvalidField } from '@/utils/a11y'
 import { scoreLevel } from '@/utils/constants'
 import PageHeader from '@/components/PageHeader.vue'
 import FormDialog from '@/components/FormDialog.vue'
+import ImportDialog from '@/components/ImportDialog.vue'
 import TableEmpty from '@/components/TableEmpty.vue'
 import AsyncBlock from '@/components/AsyncBlock.vue'
-import type { OptionItem, Score, ScoreForm, ScoreQuery } from '@/types'
+import type { OptionItem, Score, ScoreForm, ScoreLog, ScoreQuery } from '@/types'
 
 const userStore = useUserStore()
+const router = useRouter()
 
 const courseList = ref<OptionItem[]>([])
 const clazzList = ref<OptionItem[]>([])
@@ -75,6 +88,16 @@ const transcriptLoading = ref(false)
 const transcriptError = ref('')
 const transcriptStudent = ref<Score | null>(null)
 const transcriptList = ref<Score[]>([])
+
+// 成绩导入（PG-14）
+const importVisible = ref(false)
+
+// 变更留痕（PG-12 / BR-4）
+const logVisible = ref(false)
+const logLoading = ref(false)
+const logError = ref('')
+const logTarget = ref<Score | null>(null)
+const logList = ref<ScoreLog[]>([])
 
 const rules: FormRules = {
   studentId: [{ required: true, message: '请选择学生', trigger: 'change' }],
@@ -138,7 +161,8 @@ function openEdit(row: Score): void {
   Object.assign(form, {
     studentId: row.studentId,
     courseId: row.courseId,
-    score: Number(row.score),
+    // 保留「未录入」与 0 分的区别：空值不预填为 0（FR-SCO-08）。
+    score: row.score === null || row.score === undefined ? undefined : Number(row.score),
     examTerm: row.examTerm,
     remark: row.remark ?? ''
   })
@@ -186,18 +210,18 @@ async function refreshTerms(): Promise<void> {
 
 async function handleDelete(row: Score): Promise<void> {
   const ok = await confirmAction(
-    `确认删除「${row.studentName}」的「${row.courseName}」成绩记录？删除后不可恢复。`,
-    { title: '删除成绩', confirmText: '删除' }
+    `确认作废「${row.studentName}」的「${row.courseName}」成绩记录？作废后不计入统计与成绩单，历史记录保留可追溯。`,
+    { title: '作废成绩', confirmText: '作废' }
   )
   if (!ok) {
     return
   }
   try {
     await deleteScore(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success('已作废')
     await afterRemove()
   } catch (err) {
-    ElMessage.error(errorMessage(err, '删除失败'))
+    ElMessage.error(errorMessage(err, '作废失败'))
   }
 }
 
@@ -214,6 +238,38 @@ async function openTranscript(row: Score): Promise<void> {
   } finally {
     transcriptLoading.value = false
   }
+}
+
+/** 变更留痕（只读时间线，BR-4 / FR-SCO-07）。 */
+async function reloadLogs(): Promise<void> {
+  const target = logTarget.value
+  if (!target) {
+    return
+  }
+  logLoading.value = true
+  logError.value = ''
+  try {
+    logList.value = await scoreLogs(target.id)
+  } catch (err) {
+    logError.value = errorMessage(err, '变更记录加载失败')
+    logList.value = []
+  } finally {
+    logLoading.value = false
+  }
+}
+
+async function openLogs(row: Score): Promise<void> {
+  logTarget.value = row
+  logVisible.value = true
+  await reloadLogs()
+}
+
+function goStats(): void {
+  void router.push('/scores/stats')
+}
+
+async function handleImported(): Promise<void> {
+  await Promise.all([load(), refreshTerms()])
 }
 
 onMounted(async () => {
@@ -258,6 +314,9 @@ onMounted(async () => {
       </el-select>
       <el-button type="primary" :icon="'Search'" @click="search">查询</el-button>
       <el-button :icon="'Refresh'" @click="reset">重置</el-button>
+      <span class="spacer" />
+      <el-button :icon="'DataAnalysis'" @click="goStats">成绩统计</el-button>
+      <el-button :icon="'Upload'" @click="importVisible = true">导入</el-button>
     </div>
 
     <AsyncBlock :error="error" @retry="load">
@@ -282,27 +341,30 @@ onMounted(async () => {
             <template #default="{ row }">
               <span class="score-cell">
                 <span class="mono">{{ formatScore(row.score) }}</span>
-                <el-tag :type="scoreLevel(Number(row.score)).tagType" size="small" effect="plain">
-                  {{ scoreLevel(Number(row.score)).label }}
+                <el-tag :type="scoreLevel(row.score).tagType" size="small" effect="plain">
+                  {{ scoreLevel(row.score).label }}
                 </el-tag>
               </span>
             </template>
           </el-table-column>
           <el-table-column prop="examTerm" label="学期" width="130" />
           <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
-          <el-table-column label="操作" width="160" fixed="right" align="center">
+          <el-table-column label="操作" width="220" fixed="right" align="center">
             <template #default="{ row }">
               <el-button link type="primary" :aria-label="`编辑 ${row.studentName} 的 ${row.courseName} 成绩`" @click="openEdit(row)">
                 编辑
+              </el-button>
+              <el-button link :aria-label="`查看 ${row.studentName} 的 ${row.courseName} 成绩变更记录`" @click="openLogs(row)">
+                留痕
               </el-button>
               <el-button
                 v-if="userStore.isAdmin"
                 link
                 type="danger"
-                :aria-label="`删除 ${row.studentName} 的 ${row.courseName} 成绩`"
+                :aria-label="`作废 ${row.studentName} 的 ${row.courseName} 成绩`"
                 @click="handleDelete(row)"
               >
-                删除
+                作废
               </el-button>
             </template>
           </el-table-column>
@@ -405,8 +467,8 @@ onMounted(async () => {
               <template #default="{ row }">
                 <span class="score-cell">
                   <span class="mono">{{ formatScore(row.score) }}</span>
-                  <el-tag :type="scoreLevel(Number(row.score)).tagType" size="small" effect="plain">
-                    {{ scoreLevel(Number(row.score)).label }}
+                  <el-tag :type="scoreLevel(row.score).tagType" size="small" effect="plain">
+                    {{ scoreLevel(row.score).label }}
                   </el-tag>
                 </span>
               </template>
@@ -419,6 +481,42 @@ onMounted(async () => {
         </section>
       </AsyncBlock>
     </el-drawer>
+
+    <el-drawer
+      v-model="logVisible"
+      size="min(620px, 100vw)"
+      :title="`${logTarget?.studentName ?? ''} · ${logTarget?.courseName ?? ''} 变更记录`"
+      destroy-on-close
+    >
+      <AsyncBlock :loading="logLoading" :error="logError" min-height="200px" @retry="reloadLogs">
+        <el-timeline v-if="logList.length">
+          <el-timeline-item
+            v-for="item in logList"
+            :key="item.id"
+            :timestamp="formatDateTime(item.createdAt)"
+            placement="top"
+          >
+            <p class="log-change">
+              成绩：<span class="mono">{{ formatScore(item.beforeValue) }}</span>
+              →
+              <span class="mono">{{ formatScore(item.afterValue) }}</span>
+            </p>
+            <p class="log-operator text-muted">操作人：{{ item.operatorName || DASH }}</p>
+          </el-timeline-item>
+        </el-timeline>
+        <TableEmpty v-else empty-text="暂无变更记录" />
+      </AsyncBlock>
+    </el-drawer>
+
+    <ImportDialog
+      v-model="importVisible"
+      title="成绩导入"
+      :load-template="() => downloadScoreTemplate()"
+      template-filename="成绩导入模板"
+      :upload="importScores"
+      :max-rows="2000"
+      @imported="handleImported"
+    />
   </div>
 </template>
 
@@ -427,5 +525,14 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.log-change {
+  margin: 0 0 4px;
+}
+
+.log-operator {
+  margin: 0;
+  font-size: 12px;
 }
 </style>

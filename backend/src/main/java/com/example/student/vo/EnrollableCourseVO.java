@@ -22,6 +22,7 @@ public record EnrollableCourseVO(
         LocalDateTime enrollStart,
         LocalDateTime enrollEnd,
         String openGrades,
+        @Schema(description = "本人该课程的选课记录 id；为空表示未选（用于退课，PG-10）") Long enrollmentId,
         boolean enrollable,
         String reason
 ) {

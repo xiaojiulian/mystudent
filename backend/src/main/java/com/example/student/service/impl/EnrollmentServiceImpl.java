@@ -68,6 +68,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         Student student = studentMapper.selectById(studentId);
         Integer grade = gradeOf(student);
         Set<Long> enrolled = activeCourseIds(studentId);
+        // 本人选课记录 id（courseId → enrollmentId）：供前端「选课中心」退课定位记录（PG-10）。
+        Map<Long, Long> activeEnrollmentIds = activeEnrollmentIds(studentId);
         List<Course> courses = courseMapper.selectList(Wrappers.<Course>lambdaQuery()
                 .orderByAsc(Course::getCourseNo));
         Map<Long, List<CourseSchedule>> schedules = loadSchedules(courses);
@@ -77,7 +79,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             int selected = enrolledCounts.computeIfAbsent(course.getId(),
                     id -> (int) enrollmentMapper.countActiveByCourse(id));
             String reason = reasonNotEnrollable(course, grade, enrolled, selected, schedules);
-            items.add(toVO(course, selected, reason == null, reason));
+            items.add(toVO(course, activeEnrollmentIds.get(course.getId()), selected, reason == null, reason));
         }
         return items;
     }
@@ -158,6 +160,15 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                         .eq(Enrollment::getStatus, 1)
                         .select(Enrollment::getCourseId))
                 .stream().map(Enrollment::getCourseId).collect(Collectors.toSet());
+    }
+
+    /** 本人「已选」记录：courseId → enrollmentId（退课需要记录 id，PG-10）。 */
+    private Map<Long, Long> activeEnrollmentIds(Long studentId) {
+        return enrollmentMapper.selectList(Wrappers.<Enrollment>lambdaQuery()
+                        .eq(Enrollment::getStudentId, studentId)
+                        .eq(Enrollment::getStatus, 1))
+                .stream()
+                .collect(Collectors.toMap(Enrollment::getCourseId, Enrollment::getId, (a, b) -> a));
     }
 
     private Integer gradeOf(Student student) {
@@ -332,7 +343,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         );
     }
 
-    private EnrollableCourseVO toVO(Course course, int selected, boolean enrollable, String reason) {
+    private EnrollableCourseVO toVO(Course course, Long enrollmentId, int selected, boolean enrollable, String reason) {
         String teacherName = null;
         if (course.getTeacherId() != null) {
             Teacher teacher = teacherMapper.selectById(course.getTeacherId());
@@ -354,6 +365,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 course.getEnrollStart(),
                 course.getEnrollEnd(),
                 course.getOpenGrades(),
+                enrollmentId,
                 enrollable,
                 reason
         );

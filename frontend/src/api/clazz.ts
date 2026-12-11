@@ -4,7 +4,8 @@ import type {
   ClazzForm,
   ClazzQuery,
   OptionItem,
-  PageResult
+  PageResult,
+  Student
 } from '@/types'
 
 export function pageClasses(params: ClazzQuery): Promise<PageResult<Clazz>> {
@@ -29,4 +30,14 @@ export function deleteClass(id: number): Promise<void> {
 
 export function classOptions(): Promise<OptionItem[]> {
   return request<OptionItem[]>({ url: '/classes/options', method: 'get' })
+}
+
+/** 班级学生名单（PG-07）。 */
+export function listClazzStudents(id: number): Promise<Student[]> {
+  return request<Student[]>({ url: `/classes/${id}/students`, method: 'get' })
+}
+
+/** 分班/调班：把学生移入本班（PG-07，仅管理员）。 */
+export function assignStudentsToClass(id: number, studentIds: number[]): Promise<number> {
+  return request<number>({ url: `/classes/${id}/assign`, method: 'post', data: { studentIds } })
 }
