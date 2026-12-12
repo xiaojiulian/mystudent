@@ -23,7 +23,7 @@ function onRetry(): void {
 </script>
 
 <template>
-  <view class="state-block" role="status" :aria-label="message || state">
+  <view class="state-block" aria-role="status" :aria-label="message || state">
     <text v-if="state === 'loading'" class="state-block__text">正在加载…</text>
     <text v-else-if="state === 'empty'" class="state-block__text">{{ message || '暂无数据' }}</text>
     <template v-else-if="state === 'forbidden'">

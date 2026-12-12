@@ -212,7 +212,7 @@ onReachBottom(() => {
       <button class="btn btn--ghost filter-reset" @tap="onReset">重置</button>
     </FilterBar>
 
-    <text v-if="rangeError" class="range-error" role="alert">{{ rangeError }}</text>
+    <text v-if="rangeError" class="range-error" aria-role="alert">{{ rangeError }}</text>
 
     <StateBlock v-if="forbiddenMessage" state="forbidden" :message="forbiddenMessage" />
 

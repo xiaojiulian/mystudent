@@ -16,7 +16,7 @@ import { myScores } from '@/api/score'
 import { ApiError } from '@/api/request'
 import type { Score, ScoreReport } from '@/types'
 import { passLabel } from '@/utils/constants'
-import { errorMessage, formatAverage, formatCredit, formatCount, formatScore, formatText } from '@/utils/format'
+import { DASH, errorMessage, formatAverage, formatCredit, formatCount, formatScore, formatText } from '@/utils/format'
 import { ensureLoggedIn } from '@/utils/navigate'
 
 const report = ref<ScoreReport | null>(null)
@@ -44,6 +44,12 @@ const filteredScores = computed<Score[]>(() =>
 
 /** 派生门数：本地统计，须与「总学分」服务端口径区分（FR-4.6）。 */
 const scoreCount = computed(() => filteredScores.value.length)
+
+/**
+ * 已录入学分合计：无成绩时显示「—」而非 0（design §5.4.3 / FR-6.3）。
+ * 服务端空态返回 `totalCredit = 0`，直接渲染会与同屏的 GPA「—」口径不一致。
+ */
+const creditText = computed(() => (scores.value.length ? formatCredit(report.value?.totalCredit) : DASH))
 
 async function load(): Promise<void> {
   state.value = 'loading'
@@ -114,9 +120,9 @@ onPullDownRefresh(async () => {
           />
           <StatCard
             label="已录入学分合计"
-            :value="formatCredit(report?.totalCredit)"
+            :value="creditText"
             hint="服务端已录入成绩的学分合计"
-            :aria-label="`已录入学分合计 ${formatCredit(report?.totalCredit)}`"
+            :aria-label="`已录入学分合计 ${creditText}`"
           />
           <StatCard
             label="成绩门数"

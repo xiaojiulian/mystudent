@@ -35,8 +35,11 @@ npm run build:mp-weixin
 2. AppID 选择「**测试号 / 游客**」（工程使用 `touristappid`，无需真实 AppID 备案）。
 3. 右上角「详情 → 本地设置」勾选
    **「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」**。
-4. 后端需在本机 `8080` 运行；若开发者工具连不上 `localhost`，把 `miniapp/.env.development`
-   的 `VITE_API_BASE` 改为局域网 IP（如 `http://192.168.1.10:8080/api`）后重新构建。
+4. 后端需在本机 `8080` 运行；若开发者工具连不上 `localhost`，把 `miniapp/.env.production`
+   的 `VITE_API_BASE` 改为局域网 IP（如 `http://192.168.1.10:8080/api`）后重新执行
+   `npm run build:mp-weixin`。
+   > `npm run build:mp-weixin` 以 **production** 模式运行，**只**读取 `.env.production`；
+   > `.env.development` 仅对 `npm run dev:mp-weixin`（开发调试）生效。
 
 ### 演示账号（仅文档，不写入源码）
 

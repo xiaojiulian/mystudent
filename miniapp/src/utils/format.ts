@@ -4,8 +4,6 @@
  */
 export const DASH = '—'
 
-export const PASS_LINE = 60
-
 function toNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null
@@ -33,17 +31,6 @@ export function formatScore(value?: number | string | null): string {
 export function formatAverage(value?: number | string | null): string {
   const num = toNumber(value)
   return num === null ? DASH : num.toFixed(2)
-}
-
-/** 节次展示：起止相同显示「第 X 节」，否则「第 X-Y 节」；无节次显示「—」。 */
-export function formatSections(start?: number | null, end?: number | null): string {
-  if (start === null || start === undefined) {
-    return DASH
-  }
-  if (end === null || end === undefined || end === start) {
-    return `第 ${start} 节`
-  }
-  return `第 ${start}-${end} 节`
 }
 
 /** 比率：1 位小数 + %；空值「—」（避免「未统计 = 0%」误导）。 */

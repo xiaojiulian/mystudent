@@ -98,7 +98,7 @@ async function onSubmit(): Promise<void> {
       </view>
 
       <!-- A11Y-5：错误以文本呈现，不仅靠边框变色 -->
-      <text v-if="errorText" class="login-page__error" role="alert">{{ errorText }}</text>
+      <text v-if="errorText" class="login-page__error" aria-role="alert">{{ errorText }}</text>
 
       <button
         class="btn btn--primary login-page__submit"
@@ -165,7 +165,8 @@ async function onSubmit(): Promise<void> {
 }
 
 .field__placeholder {
-  color: #8a919f;
+  /* A11Y-2：占位符属正文文本，须 ≥4.5:1（原 #8a919f 仅 3.2:1） */
+  color: $color-text-secondary;
 }
 
 .login-page__error {
