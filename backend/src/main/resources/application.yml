@@ -73,6 +73,12 @@ app:
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:120}
   captcha:
     expire-seconds: 300
+  miniapp:
+    # 小程序免验证码登录风控（仅作用于 /api/auth/miniapp/login，不改动 Web 登录行为）
+    login:
+      max-failures: 5
+      lock-minutes: 10
+      fail-window-minutes: 10
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   init-data:

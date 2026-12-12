@@ -20,6 +20,12 @@ app:
     expiration-minutes: 60
   captcha:
     expire-seconds: 300
+  miniapp:
+    # 显式固定风控阈值，使测试口径可审计（不依赖主配置默认值）
+    login:
+      max-failures: 5
+      lock-minutes: 10
+      fail-window-minutes: 10
   cors:
     allowed-origins: http://localhost:5173
   init-data:

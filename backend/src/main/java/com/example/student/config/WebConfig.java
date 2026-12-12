@@ -30,6 +30,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/api/auth/login",
                         "/api/auth/captcha",
+                        // 小程序登录通道：匿名可达（漏加此路径将导致该接口恒 401）
+                        "/api/auth/miniapp/login",
                         "/error"
                 );
         // 角色门拦截器：在鉴权之后执行，读取 @RequireRole 注解

@@ -1,9 +1,11 @@
 package com.example.student.controller;
 
 import com.example.student.dto.LoginDTO;
+import com.example.student.dto.MiniLoginDTO;
 import com.example.student.dto.PasswordDTO;
 import com.example.student.security.AuthInterceptor;
 import com.example.student.service.AuthService;
+import com.example.student.service.MiniAuthService;
 import com.example.student.vo.CaptchaVO;
 import com.example.student.vo.LoginVO;
 import com.example.student.vo.Result;
@@ -25,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final MiniAuthService miniAuthService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, MiniAuthService miniAuthService) {
         this.authService = authService;
+        this.miniAuthService = miniAuthService;
     }
 
     @Operation(summary = "获取图形验证码")
@@ -40,6 +44,12 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginVO> login(@Valid @RequestBody LoginDTO dto) {
         return Result.ok(authService.login(dto));
+    }
+
+    @Operation(summary = "小程序登录（免验证码，仅学生）")
+    @PostMapping("/miniapp/login")
+    public Result<LoginVO> miniLogin(@Valid @RequestBody MiniLoginDTO dto) {
+        return Result.ok(miniAuthService.login(dto));
     }
 
     @Operation(summary = "退出登录")
