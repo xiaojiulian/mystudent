@@ -58,6 +58,11 @@ async function load(): Promise<void> {
   try {
     const result = await myScores()
     report.value = result
+    // 学期选项由本次明细重新派生：若选中学期已不存在，回落到「全部」，
+    // 避免 picker 标签与实际下发给列表的过滤条件不一致（FR-4.2）
+    if (selectedTerm.value && !terms.value.includes(selectedTerm.value)) {
+      selectedTerm.value = ''
+    }
     state.value = scores.value.length ? 'ok' : 'empty'
   } catch (err) {
     report.value = null

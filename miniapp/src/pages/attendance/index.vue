@@ -59,8 +59,25 @@ function rangeParams(): { start?: string; end?: string } {
   return { start: start.value || undefined, end: end.value || undefined }
 }
 
+/**
+ * 日期范围校验：不通过则展示行内错误并**阻止请求**。
+ * 所有加载路径（筛选变更 / 重试 / 下拉刷新 / onShow）共用，避免非法范围被发往服务端。
+ */
+function validateRange(): boolean {
+  rangeError.value = ''
+  if (start.value && end.value && start.value > end.value) {
+    rangeError.value = '开始日期不能晚于结束日期'
+    return false
+  }
+  return true
+}
+
 /** 汇总 + 明细同口径重查（FR-3.3）。 */
 async function loadAll(): Promise<void> {
+  // 非法范围直接返回：不改状态、不发请求，保留上一次有效范围的数据与行内错误提示
+  if (!validateRange()) {
+    return
+  }
   const mySeq = ++seq
   forbiddenMessage.value = ''
   statsState.value = 'loading'
@@ -142,11 +159,7 @@ async function loadMore(): Promise<void> {
 }
 
 function applyFilter(): void {
-  rangeError.value = ''
-  if (start.value && end.value && start.value > end.value) {
-    rangeError.value = '开始日期不能晚于结束日期'
-    return
-  }
+  // 校验与请求统一由 loadAll 负责（含非法范围拦截）
   void loadAll()
 }
 
