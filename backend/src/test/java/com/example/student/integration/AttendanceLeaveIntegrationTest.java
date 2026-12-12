@@ -132,4 +132,39 @@ class AttendanceLeaveIntegrationTest extends AbstractApiTest {
                         "reason", "时间倒置"))));
         assertEquals(1, attendanceStatus(studentId));
     }
+
+    /**
+     * F-4 回归：前端 el-date-picker 以 `yyyy-MM-dd HH:mm:ss` 提交（value-format），
+     * 后端必须能反序列化（此前只认 ISO-8601 的 `T`，导致 /api/leaves 报 400）。
+     */
+    @Test
+    void leaveAcceptsSpaceSeparatedDateTimeFromFrontend() throws Exception {
+        assertEquals(1, take(student2Id, 4));
+
+        ResponseEntity<String> created = postJson("/api/leaves", student2Token,
+                Map.of("courseId", courseId,
+                        "startTime", today + " 00:00:00",
+                        "endTime", today + " 23:59:59",
+                        "reason", "湿式双"));
+        assertEquals(0, code(created), "yyyy-MM-dd HH:mm:ss 应能提交成功: " + created.getBody());
+        JsonNode body = data(created);
+        assertEquals(today + " 00:00:00", body.get("startTime").asText(), "响应时间格式应保持一致");
+        assertEquals(today + " 23:59:59", body.get("endTime").asText());
+
+        long leaveId = body.get("id").asLong();
+        assertEquals(0, code(exchange("/api/leaves/" + leaveId + "/approve", HttpMethod.POST, teacherToken)));
+        assertEquals(3, attendanceStatus(student2Id), "该格式提交的请假审批后仍应正常改写考勤");
+    }
+
+    /** 非法日期时间格式应返回业务码 400（而不是落到兜底 500）。 */
+    @Test
+    void unsupportedDateTimeFormatReturnsBadRequest() throws Exception {
+        assertEquals(1, take(studentId, 1));
+        assertEquals(400, code(postJson("/api/leaves", studentToken,
+                Map.of("courseId", courseId,
+                        "startTime", "2026/12/13 00:00:00",
+                        "endTime", "2026/12/14 00:00:00",
+                        "reason", "格式错误"))));
+        assertEquals(1, attendanceStatus(studentId), "参数格式错误不应影响既有考勤");
+    }
 }
