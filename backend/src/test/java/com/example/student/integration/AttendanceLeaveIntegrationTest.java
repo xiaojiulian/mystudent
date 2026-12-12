@@ -134,6 +134,47 @@ class AttendanceLeaveIntegrationTest extends AbstractApiTest {
     }
 
     /**
+     * 请假状态码契约（与 DictUtil.leaveStatus / 建表注释一致）：
+     * 0 待审批 / 1 已通过 / 2 已驳回 / 3 已撤销。
+     *
+     * <p>前端审批页依赖「待审批 = 0」判断操作列是否显示通过/驳回。此前前端字典错位成 1..4，
+     * 学生提交的待审批申请（0）在教师/管理员页面被渲染为「已处理」，无法审批。此用例锁住口径。
+     */
+    @Test
+    void leaveStatusContractIsZeroBasedAndApprovalFlows() throws Exception {
+        long pendingId = submitLeave(studentToken, "契约校验");
+
+        JsonNode mine = data(exchange("/api/leaves/me", HttpMethod.GET, studentToken));
+        assertEquals(0, mine.get(0).get("status").asInt(), "待审批状态码应为 0");
+        assertEquals("待审批", mine.get(0).get("statusLabel").asText());
+
+        // 教师审批列表按 status=0 过滤应命中该待审批申请（前端筛选下拉同样传 0）
+        JsonNode pendingPage = data(exchange("/api/leaves?page=1&size=10&status=0",
+                HttpMethod.GET, teacherToken));
+        assertEquals(pendingId, pendingPage.get("records").get(0).get("id").asLong(),
+                "status=0 过滤应命中待审批申请");
+
+        // 审批通过 → 1 已通过
+        assertEquals(0, code(exchange("/api/leaves/" + pendingId + "/approve", HttpMethod.POST, teacherToken)));
+        JsonNode approved = data(exchange("/api/leaves?page=1&size=10&status=1", HttpMethod.GET, teacherToken));
+        assertEquals(pendingId, approved.get("records").get(0).get("id").asLong(), "通过后状态应为 1");
+        assertEquals("已通过", approved.get("records").get(0).get("statusLabel").asText());
+
+        // 另一条申请驳回 → 2 已驳回；撤销 → 3 已撤销
+        long rejectedId = submitLeave(studentToken, "契约校验-驳回");
+        assertEquals(0, code(exchange("/api/leaves/" + rejectedId + "/reject?remark=不予批准",
+                HttpMethod.POST, teacherToken)));
+        JsonNode rejected = data(exchange("/api/leaves?page=1&size=10&status=2", HttpMethod.GET, teacherToken));
+        assertEquals(rejectedId, rejected.get("records").get(0).get("id").asLong(), "驳回后状态应为 2");
+
+        long cancelledId = submitLeave(studentToken, "契约校验-撤销");
+        assertEquals(0, code(exchange("/api/leaves/" + cancelledId + "/cancel", HttpMethod.POST, studentToken)));
+        JsonNode cancelled = data(exchange("/api/leaves/me", HttpMethod.GET, studentToken));
+        assertEquals(3, cancelled.get(0).get("status").asInt(), "撤销后状态应为 3");
+        assertEquals("已撤销", cancelled.get(0).get("statusLabel").asText());
+    }
+
+    /**
      * F-4 回归：前端 el-date-picker 以 `yyyy-MM-dd HH:mm:ss` 提交（value-format），
      * 后端必须能反序列化（此前只认 ISO-8601 的 `T`，导致 /api/leaves 报 400）。
      */

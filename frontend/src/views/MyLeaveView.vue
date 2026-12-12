@@ -14,17 +14,19 @@ import TableEmpty from '@/components/TableEmpty.vue'
 import type { Leave, OptionItem } from '@/types'
 
 /**
- * 请假状态字典（后端 leave_request.status）：
- * 1 待审批 / 2 已通过 / 3 已驳回 / 4 已撤销。优先使用服务端 statusLabel。
+ * 请假状态字典（后端 leave_request.status / DictUtil.leaveStatus）：
+ * 0 待审批 / 1 已通过 / 2 已驳回 / 3 已撤销。优先使用服务端 statusLabel。
+ * 注意状态码与后端一一对应，错位会让待审批申请的「撤销」按钮显示不出来。
  */
 const LEAVE_STATUS: DictItem[] = [
-  { value: 1, label: '待审批', tagType: 'warning' },
-  { value: 2, label: '已通过', tagType: 'success' },
-  { value: 3, label: '已驳回', tagType: 'danger' },
-  { value: 4, label: '已撤销', tagType: 'info' }
+  { value: 0, label: '待审批', tagType: 'warning' },
+  { value: 1, label: '已通过', tagType: 'success' },
+  { value: 2, label: '已驳回', tagType: 'danger' },
+  { value: 3, label: '已撤销', tagType: 'info' }
 ]
 
-const PENDING = 1
+/** 待审批状态码（后端 LeaveServiceImpl.STATUS_PENDING），仅该状态可撤销。 */
+const PENDING = 0
 
 interface LeaveFormModel {
   courseId?: number
