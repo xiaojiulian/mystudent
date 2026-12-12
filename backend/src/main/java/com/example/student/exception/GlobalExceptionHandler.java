@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -50,6 +51,16 @@ public class GlobalExceptionHandler {
                 .map(error -> Objects.requireNonNullElse(error.getDefaultMessage(), "参数校验失败"))
                 .orElse("参数校验失败");
         return Result.fail(400, message);
+    }
+
+    /**
+     * 请求体无法解析（JSON 结构错误、日期时间格式不合法等）：转 400 + 可读原因，
+     * 避免落到兜底的 500（否则客户端传错格式也会被当成服务端故障）。
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<Void> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        log.warn("Unreadable request body rejected: {}", ex.getMostSpecificCause().getMessage());
+        return Result.fail(400, "请求参数格式不正确：请检查 JSON 结构与日期时间格式（yyyy-MM-dd HH:mm:ss）");
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
