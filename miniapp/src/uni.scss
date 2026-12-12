@@ -1,0 +1,103 @@
+/* uni-app 全局 SCSS 变量与公共类：可访问性配色（对比度见 design.md §5.6） */
+
+/* 调色板（主命名） */
+$color-text: #1f2329;
+$color-text-secondary: #5c6370;
+$color-border: #dfe3e8;
+$color-bg: #f4f6fa;
+$color-surface: #ffffff;
+$color-primary: #2f6fed;
+
+$color-attend: #0f7b52;
+$color-late: #8a5a00;
+$color-leave: #0b6b80;
+$color-absent: #b3261e;
+
+/* 别名（部分文件按语义命名引用） */
+$text-primary: $color-text;
+$text-secondary: $color-text-secondary;
+$page-bg: $color-bg;
+$surface: $color-surface;
+$border-color: $color-border;
+$primary: $color-primary;
+
+/* 全局页面基线：rpx 尺寸、安全区留白（RWD-1 / RWD-2） */
+page {
+  background-color: $color-bg;
+  color: $color-text;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+.miniapp-page {
+  min-height: 100vh;
+  padding: 24rpx 24rpx calc(48rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+/* 面板：卡片容器 */
+.panel {
+  background-color: $color-surface;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 24rpx;
+  border: 1rpx solid $color-border;
+  box-sizing: border-box;
+}
+
+.panel__title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: $color-text;
+  margin-bottom: 16rpx;
+}
+
+/* 可点击元素触摸目标 ≥ 88rpx（≈44px），相邻目标有间距（A11Y-3） */
+.tap-target {
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+}
+
+.btn {
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+  padding: 0 32rpx;
+  border: 1rpx solid transparent;
+  box-sizing: border-box;
+}
+
+.btn--primary {
+  background-color: $color-primary;
+  color: #ffffff;
+}
+
+.btn--primary[disabled],
+.btn--disabled {
+  background-color: #a8c0f5;
+  color: #ffffff;
+}
+
+.btn--ghost {
+  background-color: $color-surface;
+  color: $color-primary;
+  border-color: $color-primary;
+}
+
+.btn--danger {
+  background-color: $color-surface;
+  color: #b3261e;
+  border-color: #b3261e;
+}
+
+.text-secondary {
+  color: $color-text-secondary;
+}
+
+.text-danger {
+  color: #b3261e;
+}
