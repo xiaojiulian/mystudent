@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: docs/DEPLOY-MACOS.md §5 · docker-compose.yml
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # RUNBOOK：升级发版与回滚

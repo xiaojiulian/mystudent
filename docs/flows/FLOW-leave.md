@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: service/impl/LeaveServiceImpl.java · controller/LeaveController.java
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # FLOW：请假审批（含考勤联动）

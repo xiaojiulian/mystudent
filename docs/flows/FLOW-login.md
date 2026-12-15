@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: security/AuthInterceptor.java · service/impl/AuthServiceImpl.java · service/impl/MiniAuthServiceImpl.java
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # FLOW：登录（Web / 小程序）

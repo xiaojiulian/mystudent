@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: 提交 7e1e23e · backend/.../config/JacksonConfig.java
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # LESSON：`LocalDateTime` 入参格式不一致导致 400

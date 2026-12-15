@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 adr: ADR-0004
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # ADR-0004：逻辑删除 + 生成列唯一索引，允许业务编号复用

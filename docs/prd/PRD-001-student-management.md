@@ -1,9 +1,11 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: README.md（功能说明 / 统计口径 / 安全约定）· 代码内引用的 FR/BR/AC 编号
 note: 仓库内无独立 PRD 源文件；本文按「已实现行为」反推，需求原文需人工补充
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # PRD-001：学生管理系统（现状反推摘要）

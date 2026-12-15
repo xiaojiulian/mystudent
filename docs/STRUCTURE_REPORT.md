@@ -1,9 +1,11 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source-commit: 6e87acf
 mode: 模式一（回填）
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # STRUCTURE_REPORT：本次文档补齐清单

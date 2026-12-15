@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: service/impl/AttendanceServiceImpl.java · controller/AttendanceController.java · docs/README（统计口径）
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # FLOW：考勤点名与统计

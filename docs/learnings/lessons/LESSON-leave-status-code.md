@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: 提交 4501ee0 · frontend/src/views/LeaveView.vue · backend/.../LeaveServiceImpl.java
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # LESSON：请假状态码前后端不一致，导致审批按钮不可用

@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: frontend/src/router/index.ts · frontend/src/config/menu.ts · miniapp/src/pages.json
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # SPEC：页面清单（Web / 小程序）

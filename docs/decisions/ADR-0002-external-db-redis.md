@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 adr: ADR-0002
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # ADR-0002：MySQL / Redis 使用宿主机外部实例，compose 不自带

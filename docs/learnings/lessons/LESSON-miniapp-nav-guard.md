@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: 提交 49da167 / 04bd697 · miniapp/src/App.vue · miniapp/src/utils/navigate.ts · miniapp/src/pages/attendance/index.vue
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # LESSON：小程序冷启动守卫与前端筛选状态不一致
