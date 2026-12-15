@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 adr: ADR-0001
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # ADR-0001：前端 nginx 单端口反代 `/api/` 到后端容器

@@ -1,9 +1,11 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source-commit: 6e87acf
 scope: 仓库根，指向 docs/ 下各原子文件
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # 项目地图 —— 学生管理系统（mystudent）

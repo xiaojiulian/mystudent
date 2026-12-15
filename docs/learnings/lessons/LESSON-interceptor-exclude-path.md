@@ -1,8 +1,10 @@
 ---
-status: draft
+status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source: backend/.../config/WebConfig.java 注释 · controller/AuthController.java
+verified-at: 2026-12-15
+verified-by: human-review-gate
 ---
 
 # LESSON：新增匿名接口必须同步加拦截器排除，否则恒 401
