@@ -3,6 +3,7 @@ status: verified
 generated-by: ai-project-doc-init
 generated-at: 2026-12-15
 source-commit: 6e87acf
+appendix: 2026-12-17 K 段（宿舍管理 draft 指针，待人工审核）
 scope: 仓库根，指向 docs/ 下各原子文件
 verified-at: 2026-12-15
 verified-by: human-review-gate
@@ -103,3 +104,32 @@ verified-by: human-review-gate
 ## J. 待人工确认（needs-review）
 
 见 [STRUCTURE_REPORT.md](STRUCTURE_REPORT.md) 的 draft / needs-review 清单。
+
+## K. 2026-12-17 增量：宿舍管理（draft，待人工审核）
+
+> 本节为 AI 文档节点**追加**的指针；A–J 段为 2026-12-15 人工 verified 基线，未改写。
+> 指向的文件均为 `status: draft`（PRD-002 为 `needs-review`），需人工审核后才可合并为 verified。
+> 现状计数以本段为准：数据表 13 → 18（+5）；后端 Controller 13 → 18（+5）；
+> Web 命名路由 22 → 25（+3）；ADMIN 菜单叶子 12 → 15（+3，顶层条目 13）。
+
+| 类型 | 指针 |
+| --- | --- |
+| 需求 | [prd/PRD-002-dorm-management.md](prd/PRD-002-dorm-management.md)（needs-review，Q-01 待产品确认） |
+| 数据模型 | [specs/SPEC-dorm-data.md](specs/SPEC-dorm-data.md) —— 5 张表、状态码、不变量 SQL |
+| 接口 | [specs/SPEC-dorm-api.md](specs/SPEC-dorm-api.md) —— 30 个 `/api/dorm/**` 接口与错误码 |
+| 页面 | [specs/SPEC-dorm-pages.md](specs/SPEC-dorm-pages.md) —— 3 个页面、菜单分组、路由角色门 |
+| 流程 | [flows/FLOW-dorm-assignment.md](flows/FLOW-dorm-assignment.md)、[flows/FLOW-dorm-transfer.md](flows/FLOW-dorm-transfer.md) |
+| 决策 | [decisions/ADR-0006-dorm-active-occupancy-unique-key.md](decisions/ADR-0006-dorm-active-occupancy-unique-key.md)（活跃记录唯一键）、[decisions/ADR-0007-dorm-lock-order-and-read-committed.md](decisions/ADR-0007-dorm-lock-order-and-read-committed.md)（锁顺序 + READ COMMITTED） |
+| 运维 | [runbooks/RUNBOOK-dorm-schema-upgrade.md](runbooks/RUNBOOK-dorm-schema-upgrade.md) —— 旧库升级、验证与回滚 |
+| 复盘 | [learnings/lessons/LESSON-dorm-capacity-oversell.md](learnings/lessons/LESSON-dorm-capacity-oversell.md)、[LESSON-dorm-history-deleted-join.md](learnings/lessons/LESSON-dorm-history-deleted-join.md)、[LESSON-dorm-menu-children.md](learnings/lessons/LESSON-dorm-menu-children.md) |
+| 报告 | [STRUCTURE_REPORT.md](STRUCTURE_REPORT.md) §6（2026-12-17 增量） |
+
+宿舍关键口径补充：
+
+| 口径 | 定义 | 出处 |
+| --- | --- | --- |
+| 宿舍权限 | `/api/dorm/**` 类级 `@RequireRole(ADMIN)`；TEACHER / STUDENT body `code=403` | 5 个 `Dorm*Controller` |
+| 楼栋 / 房间 / 床位状态 | 1/0；1/0/2；0/1/2 | `DormConstants`、`utils/constants.ts` |
+| 住宿 / 调宿状态 | 1/2/3；0/1/2/3 | `DormConstants`、`SPEC-dorm-data.md` §3 |
+| 床位标签 | `bedLabel = 楼栋编号-房号-床号`（如 `B01-101-1`） | `DormViewAssembler` |
+| 编号唯一 | 仅未删除记录参与；停用仍占编号（Q-01） | `schema.sql` 生成列索引、ADR-0006 |
