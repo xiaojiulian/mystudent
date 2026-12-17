@@ -488,3 +488,210 @@ export interface PasswordForm {
   oldPassword: string
   newPassword: string
 }
+
+// ---------------------------------------------------------------- 宿舍管理
+
+export interface DormBuilding {
+  id: number
+  buildingNo: string
+  name: string
+  gender: number
+  genderLabel?: string
+  floors: number
+  status: number
+  statusLabel?: string
+  remark?: string
+  createdAt?: string
+}
+
+export interface DormBuildingForm {
+  buildingNo: string
+  name: string
+  gender: number
+  floors: number
+  remark?: string
+}
+
+export interface DormBuildingQuery {
+  page: number
+  size: number
+  keyword?: string
+  gender?: number
+  status?: number
+}
+
+export interface DormRoom {
+  id: number
+  buildingId: number
+  buildingNo?: string
+  buildingName?: string
+  roomNo: string
+  floor: number
+  capacity: number
+  bedCount: number
+  occupiedCount: number
+  gender: number
+  genderLabel?: string
+  status: number
+  statusLabel?: string
+  remark?: string
+  createdAt?: string
+}
+
+export interface DormRoomForm {
+  buildingId: number
+  roomNo: string
+  floor: number
+  capacity: number
+  remark?: string
+}
+
+export interface DormRoomQuery {
+  page: number
+  size: number
+  buildingId?: number
+  floor?: number
+  status?: number
+  keyword?: string
+}
+
+export interface DormBed {
+  id: number
+  roomId: number
+  bedNo: string
+  status: number
+  statusLabel?: string
+  assignmentId?: number | null
+  studentId?: number | null
+  studentNo?: string | null
+  studentName?: string | null
+  clazzName?: string | null
+  checkInAt?: string | null
+}
+
+export interface DormRoomDetail {
+  room: DormRoom
+  beds: DormBed[]
+}
+
+export interface DormAssignment {
+  id: number
+  studentId: number
+  studentNo?: string
+  studentName?: string
+  gender?: number
+  genderLabel?: string
+  clazzId?: number
+  clazzName?: string
+  buildingId?: number
+  buildingNo?: string
+  buildingName?: string
+  roomId?: number
+  roomNo?: string
+  bedId?: number
+  bedNo?: string
+  bedLabel?: string
+  checkInAt?: string
+  checkOutAt?: string | null
+  status: number
+  statusLabel?: string
+  operatorName?: string
+  studentDeleted?: boolean
+  createdAt?: string
+}
+
+export interface DormAssignmentQuery {
+  page: number
+  size: number
+  studentKeyword?: string
+  buildingId?: number
+  roomId?: number
+  status?: number
+}
+
+export interface DormStudentAssign {
+  studentId: number
+  studentNo: string
+  studentName: string
+  gender: number
+  genderLabel?: string
+  clazzId?: number
+  clazzName?: string
+  studentStatus: number
+  studentStatusLabel?: string
+  assigned: boolean
+  assignmentId?: number | null
+  bedId?: number | null
+  buildingNo?: string | null
+  roomNo?: string | null
+  bedNo?: string | null
+  bedLabel?: string | null
+}
+
+export interface DormStudentQuery {
+  page: number
+  size: number
+  keyword?: string
+  clazzId?: number
+  onlyUnassigned?: boolean
+}
+
+export interface DormInResidenceOption {
+  studentId: number
+  studentNo: string
+  studentName: string
+  clazzName?: string
+  gender: number
+  bedId: number
+  bedLabel?: string
+}
+
+export interface DormTransfer {
+  id: number
+  studentId: number
+  studentNo?: string
+  studentName?: string
+  clazzName?: string
+  fromBedId?: number
+  fromBedLabel?: string
+  toBedId?: number
+  toBedLabel?: string
+  reason?: string
+  status: number
+  statusLabel?: string
+  applicantId?: number
+  applicantName?: string
+  createdAt?: string
+  approverId?: number | null
+  approverName?: string | null
+  approveRemark?: string | null
+  approvedAt?: string | null
+}
+
+export interface DormTransferQuery {
+  page: number
+  size: number
+  status?: number
+  studentKeyword?: string
+  studentId?: number
+}
+
+export interface DormTransferCreateForm {
+  studentId: number
+  toBedId: number
+  reason: string
+}
+
+export interface DormStudentHistory {
+  studentId: number
+  studentNo: string
+  studentName: string
+  gender: number
+  genderLabel?: string
+  clazzName?: string
+  studentStatus: number
+  studentStatusLabel?: string
+  studentDeleted?: boolean
+  assignments: DormAssignment[]
+  transfers: DormTransfer[]
+}

@@ -2,6 +2,7 @@ package com.example.student.service.impl;
 
 import com.example.student.exception.BusinessException;
 import com.example.student.mapper.ClazzMapper;
+import com.example.student.mapper.DormAssignmentMapper;
 import com.example.student.security.DataScope;
 import com.example.student.security.UserContext;
 import com.example.student.vo.UserInfoVO;
@@ -25,7 +26,9 @@ class StudentServiceScopeTest {
 
     private final ClazzMapper clazzMapper = mock(ClazzMapper.class);
     private final DataScope dataScope = mock(DataScope.class);
-    private final StudentServiceImpl service = new StudentServiceImpl(clazzMapper, dataScope);
+    private final DormAssignmentMapper dormAssignmentMapper = mock(DormAssignmentMapper.class);
+    private final StudentServiceImpl service =
+            new StudentServiceImpl(clazzMapper, dataScope, dormAssignmentMapper);
 
     @AfterEach
     void tearDown() {

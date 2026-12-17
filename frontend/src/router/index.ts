@@ -191,6 +191,25 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AccountView.vue'),
         meta: { title: '账号管理', roles: [A] }
       },
+      // 宿舍管理（仅 ADMIN）
+      {
+        path: 'dorm/rooms',
+        name: 'dorm-rooms',
+        component: () => import('@/views/DormRoomView.vue'),
+        meta: { title: '宿舍房间与床位', roles: [A] }
+      },
+      {
+        path: 'dorm/assign',
+        name: 'dorm-assign',
+        component: () => import('@/views/DormAssignView.vue'),
+        meta: { title: '宿舍分配', roles: [A] }
+      },
+      {
+        path: 'dorm/transfers',
+        name: 'dorm-transfers',
+        component: () => import('@/views/DormTransferView.vue'),
+        meta: { title: '调宿申请', roles: [A] }
+      },
       // PG-24 个人中心
       {
         path: 'profile',

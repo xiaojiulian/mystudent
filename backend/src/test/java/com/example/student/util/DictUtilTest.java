@@ -30,5 +30,24 @@ class DictUtilTest {
         assertEquals("请假", DictUtil.attendanceStatus(3));
         assertEquals("缺勤", DictUtil.attendanceStatus(4));
         assertNull(DictUtil.attendanceStatus(null));
+
+        // 宿舍状态字典（前后端取值必须一致，AC-17）
+        assertEquals("启用", DictUtil.dormBuildingStatus(1));
+        assertEquals("停用", DictUtil.dormBuildingStatus(0));
+        assertEquals("启用", DictUtil.dormRoomStatus(1));
+        assertEquals("停用", DictUtil.dormRoomStatus(0));
+        assertEquals("维修", DictUtil.dormRoomStatus(2));
+        assertEquals("空闲", DictUtil.dormBedStatus(0));
+        assertEquals("已占用", DictUtil.dormBedStatus(1));
+        assertEquals("维修停用", DictUtil.dormBedStatus(2));
+        assertEquals("在住", DictUtil.dormAssignmentStatus(1));
+        assertEquals("已退宿", DictUtil.dormAssignmentStatus(2));
+        assertEquals("已调出", DictUtil.dormAssignmentStatus(3));
+        assertEquals("待审批", DictUtil.dormTransferStatus(0));
+        assertEquals("已通过", DictUtil.dormTransferStatus(1));
+        assertEquals("已驳回", DictUtil.dormTransferStatus(2));
+        assertEquals("已撤销", DictUtil.dormTransferStatus(3));
+        assertEquals("未知", DictUtil.dormTransferStatus(99));
+        assertNull(DictUtil.dormTransferStatus(null));
     }
 }

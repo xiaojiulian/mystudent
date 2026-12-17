@@ -209,8 +209,9 @@ abstract class AbstractApiTest {
 
     protected void clearDatabase() {
         for (String table : new String[]{"score_log", "score", "attendance", "enrollment", "leave_request",
-                "announcement_read", "announcement", "course_schedule", "course", "student", "clazz",
-                "teacher", "sys_user"}) {
+                "announcement_read", "announcement", "course_schedule", "course",
+                "dorm_transfer_request", "dorm_assignment", "dorm_bed", "dorm_room", "dorm_building",
+                "student", "clazz", "teacher", "sys_user"}) {
             jdbcTemplate.execute("DELETE FROM " + table);
         }
     }

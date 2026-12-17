@@ -419,3 +419,212 @@ SET @ddl = (SELECT IF(COUNT(*) = 0,
 PREPARE stmt FROM @ddl;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 宿舍管理（ADR-0004：逻辑删除 + 生成列唯一索引）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dorm_building (
+    id                 BIGINT       NOT NULL AUTO_INCREMENT,
+    building_no        VARCHAR(30)  NOT NULL COMMENT '楼栋编号',
+    name               VARCHAR(50)  NOT NULL COMMENT '楼栋名称',
+    gender             TINYINT      NOT NULL COMMENT '1男 2女（楼栋性别）',
+    floors             INT          NOT NULL COMMENT '层数，>=1',
+    status             TINYINT      NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
+    remark             VARCHAR(200) NULL COMMENT '备注',
+    created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted            TINYINT      NOT NULL DEFAULT 0,
+    active_building_no VARCHAR(30)  GENERATED ALWAYS AS
+        (IF(deleted = 0, building_no, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_building_no_active (active_building_no),
+    KEY idx_dorm_building_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '宿舍楼栋';
+
+CREATE TABLE IF NOT EXISTS dorm_room (
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    building_id     BIGINT       NOT NULL COMMENT '所属楼栋',
+    room_no         VARCHAR(20)  NOT NULL COMMENT '房号',
+    floor           INT          NOT NULL COMMENT '楼层，>=1 且 <= 楼栋层数',
+    capacity        INT          NOT NULL COMMENT '床位容量上限，>=1',
+    gender          TINYINT      NOT NULL COMMENT '1男 2女（继承楼栋并锁定）',
+    status          TINYINT      NOT NULL DEFAULT 1 COMMENT '1启用 0停用 2维修',
+    remark          VARCHAR(200) NULL COMMENT '备注',
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted         TINYINT      NOT NULL DEFAULT 0,
+    active_room_key VARCHAR(64)  GENERATED ALWAYS AS
+        (IF(deleted = 0, CONCAT(building_id, '#', room_no), NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_room_active (active_room_key),
+    KEY idx_dorm_room_building (building_id, floor),
+    KEY idx_dorm_room_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '宿舍房间';
+
+CREATE TABLE IF NOT EXISTS dorm_bed (
+    id             BIGINT      NOT NULL AUTO_INCREMENT,
+    room_id        BIGINT      NOT NULL COMMENT '所属房间',
+    bed_no         VARCHAR(10) NOT NULL COMMENT '床位号（同房间内唯一，如 1/2/3/4）',
+    status         TINYINT     NOT NULL DEFAULT 0 COMMENT '0空闲 1已占用 2维修停用',
+    created_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted        TINYINT     NOT NULL DEFAULT 0,
+    active_bed_key VARCHAR(64) GENERATED ALWAYS AS
+        (IF(deleted = 0, CONCAT(room_id, '#', bed_no), NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_bed_active (active_bed_key),
+    KEY idx_dorm_bed_room (room_id, bed_no),
+    KEY idx_dorm_bed_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '宿舍床位';
+
+CREATE TABLE IF NOT EXISTS dorm_assignment (
+    id                 BIGINT       NOT NULL AUTO_INCREMENT,
+    student_id         BIGINT       NOT NULL COMMENT '学生',
+    bed_id             BIGINT       NOT NULL COMMENT '床位',
+    room_id            BIGINT       NOT NULL COMMENT '房间（服务端按床推导）',
+    building_id        BIGINT       NOT NULL COMMENT '楼栋（服务端按床推导）',
+    check_in_at        DATETIME     NOT NULL COMMENT '入住时间（服务端当前时间）',
+    check_out_at       DATETIME     NULL COMMENT '退宿/调出时间',
+    status             TINYINT      NOT NULL DEFAULT 1 COMMENT '1在住 2已退宿 3已调出',
+    operator_id        BIGINT       NOT NULL COMMENT '操作管理员',
+    operator_name      VARCHAR(50)  NOT NULL COMMENT '操作管理员姓名快照',
+    created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted            TINYINT      NOT NULL DEFAULT 0,
+    active_student_key BIGINT       GENERATED ALWAYS AS
+        (IF(deleted = 0 AND status = 1, student_id, NULL)) STORED,
+    active_bed_key     BIGINT       GENERATED ALWAYS AS
+        (IF(deleted = 0 AND status = 1, bed_id, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_assignment_student_active (active_student_key),
+    UNIQUE KEY uk_dorm_assignment_bed_active (active_bed_key),
+    KEY idx_dorm_assignment_student (student_id, check_in_at),
+    KEY idx_dorm_assignment_status (status),
+    KEY idx_dorm_assignment_bed (bed_id),
+    KEY idx_dorm_assignment_room (room_id),
+    KEY idx_dorm_assignment_building (building_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '宿舍住宿记录';
+
+CREATE TABLE IF NOT EXISTS dorm_transfer_request (
+    id                         BIGINT       NOT NULL AUTO_INCREMENT,
+    student_id                 BIGINT       NOT NULL,
+    from_bed_id                BIGINT       NOT NULL COMMENT '提交时的当前床位快照',
+    to_bed_id                  BIGINT       NOT NULL COMMENT '目标床位',
+    reason                     VARCHAR(200) NOT NULL COMMENT '调宿原因，必填 <=200',
+    status                     TINYINT      NOT NULL DEFAULT 0 COMMENT '0待审批 1已通过 2已驳回 3已撤销',
+    applicant_id               BIGINT       NOT NULL COMMENT '申请人（管理员）',
+    applicant_name             VARCHAR(50)  NOT NULL COMMENT '申请人姓名快照',
+    approver_id                BIGINT       NULL COMMENT '审批/驳回/撤销操作人',
+    approver_name              VARCHAR(50)  NULL COMMENT '审批/驳回/撤销操作人姓名快照',
+    approve_remark             VARCHAR(200) NULL COMMENT '审批/驳回/撤销意见',
+    approved_at                DATETIME     NULL COMMENT '审批/驳回/撤销时间（服务端）',
+    created_at                 DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at                 DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted                    TINYINT      NOT NULL DEFAULT 0,
+    active_pending_student_key BIGINT       GENERATED ALWAYS AS
+        (IF(deleted = 0 AND status = 0, student_id, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_transfer_pending_student (active_pending_student_key),
+    KEY idx_dorm_transfer_status (status),
+    KEY idx_dorm_transfer_student (student_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '宿舍调宿申请';
+
+-- ---------------------------------------------------------------------------
+-- 旧库升级：宿舍表为新增域，CREATE TABLE IF NOT EXISTS 已是幂等条件式升级；
+-- 下面再补齐「表存在但缺生成列 / 唯一索引」的中间态（可重复执行）。
+-- ---------------------------------------------------------------------------
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_assignment ADD COLUMN active_student_key BIGINT GENERATED ALWAYS AS (IF(deleted = 0 AND status = 1, student_id, NULL)) STORED',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_assignment' AND COLUMN_NAME = 'active_student_key');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_assignment ADD UNIQUE KEY uk_dorm_assignment_student_active (active_student_key)',
+    'SELECT 1') FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_assignment' AND INDEX_NAME = 'uk_dorm_assignment_student_active');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_assignment ADD COLUMN active_bed_key BIGINT GENERATED ALWAYS AS (IF(deleted = 0 AND status = 1, bed_id, NULL)) STORED',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_assignment' AND COLUMN_NAME = 'active_bed_key');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_assignment ADD UNIQUE KEY uk_dorm_assignment_bed_active (active_bed_key)',
+    'SELECT 1') FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_assignment' AND INDEX_NAME = 'uk_dorm_assignment_bed_active');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_transfer_request ADD COLUMN active_pending_student_key BIGINT GENERATED ALWAYS AS (IF(deleted = 0 AND status = 0, student_id, NULL)) STORED',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_transfer_request' AND COLUMN_NAME = 'active_pending_student_key');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_transfer_request ADD UNIQUE KEY uk_dorm_transfer_pending_student (active_pending_student_key)',
+    'SELECT 1') FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_transfer_request' AND INDEX_NAME = 'uk_dorm_transfer_pending_student');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_building ADD COLUMN active_building_no VARCHAR(30) GENERATED ALWAYS AS (IF(deleted = 0, building_no, NULL)) STORED',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_building' AND COLUMN_NAME = 'active_building_no');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_building ADD UNIQUE KEY uk_dorm_building_no_active (active_building_no)',
+    'SELECT 1') FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_building' AND INDEX_NAME = 'uk_dorm_building_no_active');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_room ADD COLUMN active_room_key VARCHAR(64) GENERATED ALWAYS AS (IF(deleted = 0, CONCAT(building_id, ''#'', room_no), NULL)) STORED',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_room' AND COLUMN_NAME = 'active_room_key');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_room ADD UNIQUE KEY uk_dorm_room_active (active_room_key)',
+    'SELECT 1') FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_room' AND INDEX_NAME = 'uk_dorm_room_active');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_bed ADD COLUMN active_bed_key VARCHAR(64) GENERATED ALWAYS AS (IF(deleted = 0, CONCAT(room_id, ''#'', bed_no), NULL)) STORED',
+    'SELECT 1') FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_bed' AND COLUMN_NAME = 'active_bed_key');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE dorm_bed ADD UNIQUE KEY uk_dorm_bed_active (active_bed_key)',
+    'SELECT 1') FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorm_bed' AND INDEX_NAME = 'uk_dorm_bed_active');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
