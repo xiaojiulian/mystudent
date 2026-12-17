@@ -203,3 +203,97 @@ CREATE TABLE IF NOT EXISTS announcement_read (
     PRIMARY KEY (id),
     UNIQUE KEY uk_ann_read (announcement_id, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS dorm_building (
+    id                 BIGINT       NOT NULL AUTO_INCREMENT,
+    building_no        VARCHAR(30)  NOT NULL,
+    name               VARCHAR(50)  NOT NULL,
+    gender             TINYINT      NOT NULL,
+    floors             INT          NOT NULL,
+    status             TINYINT      NOT NULL DEFAULT 1,
+    remark             VARCHAR(200) NULL,
+    created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted            TINYINT      NOT NULL DEFAULT 0,
+    active_building_no VARCHAR(30)  GENERATED ALWAYS AS
+        (CASE WHEN deleted = 0 THEN building_no ELSE NULL END),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_building_no_active (active_building_no)
+);
+
+CREATE TABLE IF NOT EXISTS dorm_room (
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    building_id     BIGINT       NOT NULL,
+    room_no         VARCHAR(20)  NOT NULL,
+    floor           INT          NOT NULL,
+    capacity        INT          NOT NULL,
+    gender          TINYINT      NOT NULL,
+    status          TINYINT      NOT NULL DEFAULT 1,
+    remark          VARCHAR(200) NULL,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted         TINYINT      NOT NULL DEFAULT 0,
+    active_room_key VARCHAR(64)  GENERATED ALWAYS AS
+        (CASE WHEN deleted = 0 THEN CONCAT(building_id, '#', room_no) ELSE NULL END),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_room_active (active_room_key)
+);
+
+CREATE TABLE IF NOT EXISTS dorm_bed (
+    id             BIGINT      NOT NULL AUTO_INCREMENT,
+    room_id        BIGINT      NOT NULL,
+    bed_no         VARCHAR(10) NOT NULL,
+    status         TINYINT     NOT NULL DEFAULT 0,
+    created_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted        TINYINT     NOT NULL DEFAULT 0,
+    active_bed_key VARCHAR(64) GENERATED ALWAYS AS
+        (CASE WHEN deleted = 0 THEN CONCAT(room_id, '#', bed_no) ELSE NULL END),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_bed_active (active_bed_key)
+);
+
+CREATE TABLE IF NOT EXISTS dorm_assignment (
+    id                 BIGINT      NOT NULL AUTO_INCREMENT,
+    student_id         BIGINT      NOT NULL,
+    bed_id             BIGINT      NOT NULL,
+    room_id            BIGINT      NOT NULL,
+    building_id        BIGINT      NOT NULL,
+    check_in_at        DATETIME    NOT NULL,
+    check_out_at       DATETIME    NULL,
+    status             TINYINT     NOT NULL DEFAULT 1,
+    operator_id        BIGINT      NOT NULL,
+    operator_name      VARCHAR(50) NOT NULL,
+    created_at         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted            TINYINT     NOT NULL DEFAULT 0,
+    active_student_key BIGINT      GENERATED ALWAYS AS
+        (CASE WHEN deleted = 0 AND status = 1 THEN student_id ELSE NULL END),
+    active_bed_key     BIGINT      GENERATED ALWAYS AS
+        (CASE WHEN deleted = 0 AND status = 1 THEN bed_id ELSE NULL END),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_assignment_student_active (active_student_key),
+    UNIQUE KEY uk_dorm_assignment_bed_active (active_bed_key)
+);
+
+CREATE TABLE IF NOT EXISTS dorm_transfer_request (
+    id                         BIGINT       NOT NULL AUTO_INCREMENT,
+    student_id                 BIGINT       NOT NULL,
+    from_bed_id                BIGINT       NOT NULL,
+    to_bed_id                  BIGINT       NOT NULL,
+    reason                     VARCHAR(200) NOT NULL,
+    status                     TINYINT      NOT NULL DEFAULT 0,
+    applicant_id               BIGINT       NOT NULL,
+    applicant_name             VARCHAR(50)  NOT NULL,
+    approver_id                BIGINT       NULL,
+    approver_name              VARCHAR(50)  NULL,
+    approve_remark             VARCHAR(200) NULL,
+    approved_at                DATETIME     NULL,
+    created_at                 DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at                 DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted                    TINYINT      NOT NULL DEFAULT 0,
+    active_pending_student_key BIGINT       GENERATED ALWAYS AS
+        (CASE WHEN deleted = 0 AND status = 0 THEN student_id ELSE NULL END),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dorm_transfer_pending_student (active_pending_student_key)
+);

@@ -8,6 +8,7 @@ import com.example.student.entity.Clazz;
 import com.example.student.entity.Student;
 import com.example.student.exception.BusinessException;
 import com.example.student.mapper.ClazzMapper;
+import com.example.student.mapper.DormAssignmentMapper;
 import com.example.student.mapper.StudentMapper;
 import com.example.student.security.DataScope;
 import com.example.student.security.UserContext;
@@ -29,10 +30,13 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
 
     private final ClazzMapper clazzMapper;
     private final DataScope dataScope;
+    private final DormAssignmentMapper dormAssignmentMapper;
 
-    public StudentServiceImpl(ClazzMapper clazzMapper, DataScope dataScope) {
+    public StudentServiceImpl(ClazzMapper clazzMapper, DataScope dataScope,
+                              DormAssignmentMapper dormAssignmentMapper) {
         this.clazzMapper = clazzMapper;
         this.dataScope = dataScope;
+        this.dormAssignmentMapper = dormAssignmentMapper;
     }
 
     @Override
@@ -155,9 +159,18 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
     @Override
     @Transactional
     public void delete(Long id) {
+        // BR-17 / C-01 / AC-21：先锁定 student 行，与分配互斥（R-14），
+        // 存在在住记录时拒绝删除，避免「已占用床位无住客」的不可恢复状态。
+        Long lockedId = baseMapper.lockById(id);
+        if (lockedId == null) {
+            throw new BusinessException(404, "学生不存在");
+        }
         Student student = getById(id);
         if (student == null) {
             throw new BusinessException(404, "学生不存在");
+        }
+        if (dormAssignmentMapper.countActiveByStudent(id) > 0) {
+            throw new BusinessException(409, "该学生仍在住，请先办理退宿");
         }
         // BR-6：仅逻辑删除学生，保留其成绩 / 考勤 / 选课 / 请假历史，不物理删成绩
         removeById(id);

@@ -100,6 +100,71 @@ public final class DictUtil {
         };
     }
 
+    /** 楼栋状态：1 启用 0 停用 */
+    public static String dormBuildingStatus(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case 1 -> "启用";
+            case 0 -> "停用";
+            default -> "未知";
+        };
+    }
+
+    /** 房间状态：1 启用 0 停用 2 维修 */
+    public static String dormRoomStatus(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case 1 -> "启用";
+            case 0 -> "停用";
+            case 2 -> "维修";
+            default -> "未知";
+        };
+    }
+
+    /** 床位状态：0 空闲 1 已占用 2 维修停用 */
+    public static String dormBedStatus(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case 0 -> "空闲";
+            case 1 -> "已占用";
+            case 2 -> "维修停用";
+            default -> "未知";
+        };
+    }
+
+    /** 住宿状态：1 在住 2 已退宿 3 已调出 */
+    public static String dormAssignmentStatus(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case 1 -> "在住";
+            case 2 -> "已退宿";
+            case 3 -> "已调出";
+            default -> "未知";
+        };
+    }
+
+    /** 调宿状态：0 待审批 1 已通过 2 已驳回 3 已撤销 */
+    public static String dormTransferStatus(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case 0 -> "待审批";
+            case 1 -> "已通过";
+            case 2 -> "已驳回";
+            case 3 -> "已撤销";
+            default -> "未知";
+        };
+    }
+
     public static void requireRange(Integer value, int min, int max, String label) {
         if (value == null || value < min || value > max) {
             throw new BusinessException(400, label + "取值不合法");

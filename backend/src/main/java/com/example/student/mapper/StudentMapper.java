@@ -34,6 +34,13 @@ public interface StudentMapper extends BaseMapper<Student> {
     List<Map<String, Object>> countByClazz(@Param("clazzIds") List<Long> clazzIds);
 
     /**
+     * 锁定学生行（分配 / 删除学生的并发互斥，D-15b / R-14）。
+     * 返回 null 表示学生不存在或已逻辑删除。
+     */
+    @Select("SELECT id FROM student WHERE id = #{id} AND deleted = 0 FOR UPDATE")
+    Long lockById(@Param("id") Long id);
+
+    /**
      * 学生总数（D-5）：未删除且状态 ∈ {在读, 休学}。
      */
     @Select("SELECT COUNT(*) FROM student WHERE deleted = 0 AND status IN (1, 2)")

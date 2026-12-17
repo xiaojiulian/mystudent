@@ -48,3 +48,51 @@ export function scoreLevel(score: number | null | undefined): { label: string; t
     ? { label: '及格', tagType: 'success' }
     : { label: '不及格', tagType: 'danger' }
 }
+
+// ---------------------------------------------------------------- 宿舍字典
+
+/** 楼栋状态：1 启用 / 0 停用。 */
+export const DORM_BUILDING_STATUS: DictItem[] = [
+  { value: 1, label: '启用', tagType: 'success' },
+  { value: 0, label: '停用', tagType: 'info' }
+]
+
+/** 房间状态：1 启用 / 0 停用 / 2 维修。 */
+export const DORM_ROOM_STATUS: DictItem[] = [
+  { value: 1, label: '启用', tagType: 'success' },
+  { value: 0, label: '停用', tagType: 'info' },
+  { value: 2, label: '维修', tagType: 'warning' }
+]
+
+/** 床位状态：0 空闲 / 1 已占用 / 2 维修停用。 */
+export const DORM_BED_STATUS: DictItem[] = [
+  { value: 0, label: '空闲', tagType: 'success' },
+  { value: 1, label: '已占用', tagType: 'primary' },
+  { value: 2, label: '维修停用', tagType: 'warning' }
+]
+
+/** 住宿状态：1 在住 / 2 已退宿 / 3 已调出。 */
+export const DORM_ASSIGNMENT_STATUS: DictItem[] = [
+  { value: 1, label: '在住', tagType: 'success' },
+  { value: 2, label: '已退宿', tagType: 'info' },
+  { value: 3, label: '已调出', tagType: 'info' }
+]
+
+/** 调宿状态：0 待审批 / 1 已通过 / 2 已驳回 / 3 已撤销（与后端 DormConstants 一致）。 */
+export const DORM_TRANSFER_STATUS: DictItem[] = [
+  { value: 0, label: '待审批', tagType: 'warning' },
+  { value: 1, label: '已通过', tagType: 'success' },
+  { value: 2, label: '已驳回', tagType: 'danger' },
+  { value: 3, label: '已撤销', tagType: 'info' }
+]
+
+/** 可操作性判断只用常量，禁止散落魔法数字（LESSON-leave-status-code）。 */
+export const DORM_TRANSFER_STATUS_VALUE = {
+  PENDING: 0,
+  APPROVED: 1,
+  REJECTED: 2,
+  CANCELLED: 3
+} as const
+
+export const DORM_BED_STATUS_VALUE = { FREE: 0, OCCUPIED: 1, MAINTENANCE: 2 } as const
+export const DORM_ROOM_STATUS_VALUE = { ENABLED: 1, DISABLED: 0, MAINTENANCE: 2 } as const

@@ -74,6 +74,7 @@ async function handleLogout(): Promise<void> {
         <nav id="app-nav" aria-label="主导航">
           <el-menu
             :default-active="activeMenu"
+            :default-openeds="['/dorm']"
             :collapse="collapsed"
             :collapse-transition="false"
             router
@@ -82,10 +83,22 @@ async function handleLogout(): Promise<void> {
             active-text-color="#ffffff"
             class="menu"
           >
-            <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">
-              <el-icon aria-hidden="true"><component :is="item.icon" /></el-icon>
-              <template #title>{{ item.title }}</template>
-            </el-menu-item>
+            <template v-for="item in menus" :key="item.path">
+              <el-sub-menu v-if="item.children?.length" :index="item.path">
+                <template #title>
+                  <el-icon aria-hidden="true"><component :is="item.icon" /></el-icon>
+                  <span>{{ item.title }}</span>
+                </template>
+                <el-menu-item v-for="child in item.children" :key="child.path" :index="child.path">
+                  <el-icon aria-hidden="true"><component :is="child.icon" /></el-icon>
+                  <template #title>{{ child.title }}</template>
+                </el-menu-item>
+              </el-sub-menu>
+              <el-menu-item v-else :index="item.path">
+                <el-icon aria-hidden="true"><component :is="item.icon" /></el-icon>
+                <template #title>{{ item.title }}</template>
+              </el-menu-item>
+            </template>
           </el-menu>
         </nav>
       </el-aside>

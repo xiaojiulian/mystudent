@@ -67,3 +67,13 @@ export function errorMessage(error: unknown, fallback = '操作失败，请稍�
   }
   return fallback
 }
+
+/** 日期时间到秒 yyyy-MM-dd HH:mm:ss；宿舍入住/退宿/审批时间使用。 */
+export function formatDateTimeSecond(value?: string | null): string {
+  if (!value) {
+    return DASH
+  }
+  const text = String(value).replace('T', ' ')
+  const match = text.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/)
+  return match ? match[0] : text
+}
